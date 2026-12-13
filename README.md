@@ -144,12 +144,15 @@ services:
       - xmrdata:/home/salvium/.salvium
     ports:
       - 19080:19080
-      - 19089:19089
-    depends_on:
-        - explore
+      - 19081:19081
+    expose:
+      - "19089"
     command:
       - "--rpc-restricted-bind-ip=0.0.0.0"
-      - "--rpc-restricted-bind-port=19089"
+      - "--rpc-restricted-bind-port=19081"
+      - "--rpc-bind-ip=0.0.0.0"
+      - "--rpc-bind-port=19089"
+      - "--confirm-external-bind"
       - "--public-node"
       - "--no-igd"
       - "--enable-dns-blocklist"
@@ -159,16 +162,17 @@ services:
     build: ./salvium-blockchain-explorer
     container_name: explore
     restart: unless-stopped
+    depends_on:
+      - monerod
     volumes:
       - xmrdata:/home/salvium/.salvium
     ports:
-      - 9081:9081
+      - 127.0.0.1:9081:9081
     command:
       - "--bindaddr=0.0.0.0"
-      - "--daemon-url=salviumd:19089"
+      - "--daemon-url=monerod:19089"
       - "--enable-json-api"
       - "--enable-autorefresh-option"
-      - "--enable-emission-monitor"
 
 volumes:
   xmrdata:
@@ -252,24 +256,22 @@ xmrblocks, Onion Monero Blockchain Explorer:
 Example usage, defined as bash aliases.
 
 ```bash
-# for mainnet explorer
-alias xmrblocksmainnet='~/salvium-blockchain-explorer/build/xmrblocks    --port 9081 --testnet-url "http://139.162.32.245:9082" --enable-pusher --enable-emission-monitor'
+# for mainnet explorer behind a local reverse proxy
+alias xmrblocksmainnet='~/salvium-blockchain-explorer/build/xmrblocks --bindaddr 127.0.0.1 --port 9081 --daemon-url 127.0.0.1:19089 --enable-json-api'
 
 # for testnet explorer
-alias xmrblockstestnet='~/salvium-blockchain-explorer/build/xmrblocks -t --port 9082 --mainnet-url "http://139.162.32.245:9081" --enable-pusher --enable-emission-monitor'
+alias xmrblockstestnet='~/salvium-blockchain-explorer/build/xmrblocks -t --bindaddr 127.0.0.1 --port 9082 --enable-json-api'
 ```
 
 Example usage when running via Docker:
 
 ```bash
 # Run in foreground
-docker run -it -v <path-to-salvium-blockckain-on-the-host>:/home/salvium/.salvium -p 9081:9081  xmrblocks "./xmrblocks --daemon-url=node.sethforprivacy.com:19089 --enable-json-api --enable-autorefresh-option --enable-emission-monitor --enable-pusher"
+docker run --rm -it --network=host -v <path-to-salvium-blockchain-on-the-host>:/home/salvium/.salvium xmrblocks --bindaddr=127.0.0.1 --port=9081 --daemon-url=127.0.0.1:19089 --enable-json-api --enable-autorefresh-option
 
 # Run in background
-docker run -it -d -v <path-to-salvium-blockchain-on-the-host>:/home/salvium/.salvium -p 9081:9081  xmrblocks "./xmrblocks --daemon-url=node.sethforprivacy.com:19089 --enable-json-api --enable-autorefresh-option --enable-emission-monitor --enable-pusher"
+docker run -d --network=host -v <path-to-salvium-blockchain-on-the-host>:/home/salvium/.salvium xmrblocks --bindaddr=127.0.0.1 --port=9081 --daemon-url=127.0.0.1:19089 --enable-json-api --enable-autorefresh-option
 ```
-
-Make sure to always start the portion of command line flags with `./xmrblocks` and set any flags you would like after that, as shown above.
 
 ## Enable Salvium emission
 
