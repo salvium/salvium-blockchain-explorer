@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.0.2)
+cmake_minimum_required(VERSION 3.10)
 
 set(PROJECT_NAME
         xmrblocks)
@@ -13,37 +13,30 @@ if (WIN32)
 endif()
 
 set(MONERO_DIR $ENV{MONERO_DIR})
-set(MONERO_SOURCE_DIR ${MONERO_DIR})
-set(MONERO_BUILD_DIR ${MONERO_SOURCE_DIR}/build/release)
-    
 if (NOT MONERO_DIR)
-#    set(MONERO_DIR ~/monero)
+    message(FATAL_ERROR "MONERO_DIR must point to the Salvium source tree")
 endif()
+
+set(MONERO_SOURCE_DIR ${MONERO_DIR})
+
+if (DEFINED ENV{MONERO_BUILD_DIR} AND NOT "$ENV{MONERO_BUILD_DIR}" STREQUAL "")
+    set(MONERO_BUILD_DIR $ENV{MONERO_BUILD_DIR})
+elseif (EXISTS ${MONERO_SOURCE_DIR}/build/x86_64-linux-gnu/release)
+    set(MONERO_BUILD_DIR ${MONERO_SOURCE_DIR}/build/x86_64-linux-gnu/release)
+elseif (EXISTS ${MONERO_SOURCE_DIR}/build/release)
+    set(MONERO_BUILD_DIR ${MONERO_SOURCE_DIR}/build/release)
+elseif (EXISTS ${MONERO_SOURCE_DIR}/build/Linux/master/release)
+    set(MONERO_BUILD_DIR ${MONERO_SOURCE_DIR}/build/Linux/master/release)
+else()
+    message(FATAL_ERROR "Salvium libraries were not found under ${MONERO_SOURCE_DIR}/build")
+endif()
+
+set(MONERO_BUILD_DIR ${MONERO_BUILD_DIR} CACHE PATH "Path to the Salvium build directory")
 
 message(STATUS MONERO_DIR ": ${MONERO_DIR}")
 
-if (NOT MONERO_SOURCE_DIR)
-    set(MONERO_SOURCE_DIR $ENV{MONERO_DIR}
-          CACHE PATH "Path to the root directory for Monero")
-endif()
-
 message(STATUS MONERO_SOURCE_DIR ": ${MONERO_SOURCE_DIR}")
-
-if (NOT MONERO_BUILD_DIR)
-    # set location of monero build tree
-    set(MONERO_BUILD_DIR ${MONERO_SOURCE_DIR}/build/release/
-          CACHE PATH "Path to the build directory for Monero")
-
-   message(STATUS MONERO_BUILD_DIR ": ${MONERO_BUILD_DIR}")
-
-   if (NOT EXISTS ${MONERO_BUILD_DIR})   
-        # try different location   
-        message(STATUS "Trying different folder for monero libraries")
-        set(MONERO_BUILD_DIR ${MONERO_SOURCE_DIR}/build/Linux/master/release/
-            CACHE PATH "Path to the build directory for Monero" FORCE)
-    endif()
-
-endif()
+message(STATUS MONERO_BUILD_DIR ": ${MONERO_BUILD_DIR}")
 
 if (NOT EXISTS ${MONERO_BUILD_DIR})   
   message(FATAL_ERROR "Monero libraries not found in: ${MONERO_BUILD_DIR}")
@@ -72,6 +65,21 @@ find_package(Boost COMPONENTS
         program_options
         date_time
         REQUIRED)
+
+# Salvium carries a std::variant serialization shim for older Boost releases.
+# New Boost releases provide the same implementation in variant.hpp; suppress
+# the shim only when that installed header actually contains std::variant.
+foreach(BOOST_INCLUDE_DIR ${Boost_INCLUDE_DIRS})
+    set(BOOST_VARIANT_HEADER "${BOOST_INCLUDE_DIR}/boost/serialization/variant.hpp")
+    if (EXISTS "${BOOST_VARIANT_HEADER}")
+        file(READ "${BOOST_VARIANT_HEADER}" BOOST_VARIANT_HEADER_CONTENTS)
+        string(FIND "${BOOST_VARIANT_HEADER_CONTENTS}" "std::variant<" BOOST_HAS_STD_VARIANT)
+        if (NOT BOOST_HAS_STD_VARIANT EQUAL -1)
+            add_definitions(-DBOOST_SERIALIZATION_STD_VARIANT_HPP)
+        endif()
+        break()
+    endif()
+endforeach()
 
 #info https://github.com/arsenm/sanitizers-cmake
 find_package(Sanitizers)
@@ -212,3 +220,16 @@ find_package(HIDAPI)
 set(LIBRARIES ${LIBRARIES} ${HIDAPI_LIBRARIES})
 
 target_link_libraries(${PROJECT_NAME} ${LIBRARIES})
+
+option(BUILD_SECURITY_TESTS "Build explorer security regression tests" OFF)
+if (BUILD_SECURITY_TESTS)
+    enable_testing()
+    add_executable(request_body_limit_test tests/request_body_limit.cpp)
+    target_include_directories(request_body_limit_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(request_body_limit_test
+        ${Boost_SYSTEM_LIBRARY}
+        pthread
+        crypto
+        ssl)
+    add_test(NAME request_body_limit_test COMMAND request_body_limit_test)
+endif()

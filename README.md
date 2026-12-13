@@ -89,8 +89,8 @@ Go to your browser: http://127.0.0.1:8081
 
 ## Compiling and running with Docker
 
-The explorer can also be compiled using `docker build` as described below. By default it compiles
-against latest release (`release-v0.17`) branch of monero:
+The explorer can also be compiled using `docker build` as described below. The
+default build uses the exact reviewed Salvium commit recorded in the Dockerfile.
 
 ```
 # build using all CPU cores
@@ -99,8 +99,8 @@ docker build --no-cache -t xmrblocks .
 # alternatively, specify number of cores to use (e.g. 2)
 docker build --no-cache --build-arg NPROC=2  -t xmrblocks .
 
-# to build against development branch of monero (i.e. master branch)
-docker build --no-cache --build-arg NPROC=3 --build-arg MONERO_BRANCH=master  -t xmrblocks .
+# to test another reviewed Salvium commit, pass its full 40-character hash
+docker build --no-cache --build-arg NPROC=3 --build-arg SALVIUM_REF=<full-commit> -t xmrblocks .
 ```
 
 - The build needs 3 GB space.
@@ -158,7 +158,12 @@ services:
       - xmrdata:/home/salvium/.salvium
     ports:
       - 9081:9081
-    command: ["./xmrblocks --daemon-url=salviumd:19089 --enable-json-api --enable-autorefresh-option --enable-emission-monitor --enable-pusher"]
+    command:
+      - "--bindaddr=0.0.0.0"
+      - "--daemon-url=salviumd:19089"
+      - "--enable-json-api"
+      - "--enable-autorefresh-option"
+      - "--enable-emission-monitor"
 
 volumes:
   xmrdata:
@@ -207,7 +212,7 @@ xmrblocks, Onion Monero Blockchain Explorer:
                                         enable Salvium total emission monitoring
                                         thread
   -p [ --port ] arg (=8081)             default explorer port
-  -x [ --bindaddr ] arg (=0.0.0.0)      default bind address for the explorer
+  -x [ --bindaddr ] arg (=127.0.0.1)    default bind address for the explorer
   --testnet-url arg                     you can specify testnet url, if you run
                                         it on mainnet or stagenet. link will
                                         show on front page to testnet explorer
@@ -588,18 +593,25 @@ Partial results shown:
 ```
 
 
-#### api/outputs?txhash=<tx_hash>&address=<address>&viewkey=<viewkey>&txprove=<0|1>
+#### api/outputs (POST)
 
 For `txprove=0` we check which outputs belong to given address and corresponding viewkey.
 For `txprove=1` we use to prove to the recipient that we sent them founds.
 For this, we use recipient's address and our tx private key as a viewkey value,
- i.e., `viewkey=<tx_private_key>`
+ i.e., the `viewkey` form field contains the transaction private key.
+
+Private keys are accepted only in a POST body. They must never be placed in a
+URL, where browser history, reverse-proxy logs and referrer headers can retain
+them. Private API responses also disable cross-origin reads and caching.
 
 Checking outputs:
 
 ```bash
-# we use here official Monero project's donation address as an example
-curl  -w "\n" -X GET "http://127.0.0.1:9081/api/outputs?txhash=17049bc5f2d9fbca1ce8dae443bbbbed2fc02f1ee003ffdd0571996905faa831&address=44AFFq5kSiGBoZ4NMDwYtN18obc8AemS33DBLWs3H7otXft3XjrpDtQGv7SqSsaBYBb98uNbr2VBBEt7f2wfn3RVGQBEP3A&viewkey=f359631075708155cc3d92a32b75a7d02a5dcf27756707b47a2b31b21c389501&txprove=0"
+curl -w "\n" -X POST http://127.0.0.1:9081/api/outputs \
+  --data-urlencode "txhash=<transaction-hash>" \
+  --data-urlencode "address=<salvium-address>" \
+  --data-urlencode "viewkey=<private-view-key>" \
+  --data-urlencode "txprove=0"
 ```
 
 ```json
@@ -621,8 +633,7 @@ curl  -w "\n" -X GET "http://127.0.0.1:9081/api/outputs?txhash=17049bc5f2d9fbca1
       }
     ],
     "tx_hash": "17049bc5f2d9fbca1ce8dae443bbbbed2fc02f1ee003ffdd0571996905faa831",
-    "tx_prove": false,
-    "viewkey": "f359631075708155cc3d92a32b75a7d02a5dcf27756707b47a2b31b21c389501"
+    "tx_prove": false
   },
   "status": "success"
 }
@@ -631,11 +642,14 @@ curl  -w "\n" -X GET "http://127.0.0.1:9081/api/outputs?txhash=17049bc5f2d9fbca1
 Proving transfer:
 
 We use recipient's address (i.e. not our address from which we sent xmr to recipient).
-For the viewkey, we use `tx_private_key` (although the GET variable is still called `viewkey`) that we obtained by sending this txs.
+For the viewkey, use the `tx_private_key` obtained when sending the transaction.
 
 ```bash
-# this is for testnet transaction
-curl  -w "\n" -X GET "http://127.0.0.1:9082/api/outputs?txhash=94782a8c0aa8d8768afa0c040ef0544b63eb5148ca971a024ac402cad313d3b3&address=9wUf8UcPUtb2huK7RphBw5PFCyKosKxqtGxbcKBDnzTCPrdNfJjLjtuht87zhTgsffCB21qmjxjj18Pw7cBnRctcKHrUB7N&viewkey=e94b5bfc599d2f741d6f07e3ab2a83f915e96fb374dfb2cd3dbe730e34ecb40b&txprove=1"
+curl -w "\n" -X POST http://127.0.0.1:9082/api/outputs \
+  --data-urlencode "txhash=<transaction-hash>" \
+  --data-urlencode "address=<recipient-address>" \
+  --data-urlencode "viewkey=<transaction-private-key>" \
+  --data-urlencode "txprove=1"
 ```
 
 ```json
@@ -657,8 +671,7 @@ curl  -w "\n" -X GET "http://127.0.0.1:9082/api/outputs?txhash=94782a8c0aa8d8768
       }
     ],
     "tx_hash": "94782a8c0aa8d8768afa0c040ef0544b63eb5148ca971a024ac402cad313d3b3",
-    "tx_prove": true,
-    "viewkey": "e94b5bfc599d2f741d6f07e3ab2a83f915e96fb374dfb2cd3dbe730e34ecb40b"
+    "tx_prove": true
   },
   "status": "success"
 }
@@ -700,14 +713,17 @@ curl  -w "\n" -X GET "http://127.0.0.1:9081/api/networkinfo"
 }
 ```
 
-#### api/outputsblocks
+#### api/outputsblocks (POST)
 
 Search for our outputs in last few blocks (up to 5 blocks), using provided address and viewkey.
 
 
 ```bash
-# testnet address
-curl  -w "\n" -X GET http://127.0.0.1:9081/api/outputsblocks?address=9sDyNU82ih1gdhDgrqHbEcfSDFASjFgxL9B9v5f1AytFUrYsVEj7bD9Pyx5Sw2qLk8HgGdFM8qj5DNecqGhm24Ce6QwEGDi&viewkey=807079280293998634d66e745562edaaca45c0a75c8290603578b54e9397e90a&limit=5&mempool=1
+curl -w "\n" -X POST http://127.0.0.1:9081/api/outputsblocks \
+  --data-urlencode "address=<salvium-address>" \
+  --data-urlencode "viewkey=<private-view-key>" \
+  --data-urlencode "limit=5" \
+  --data-urlencode "mempool=1"
 ```
 
 Example result:
@@ -747,8 +763,7 @@ Example result:
         "payment_id": "0000000000000000000000000000000000000000000000000000000000001234",
         "tx_hash": "4fad5f2bdb6dbd7efc2ce7efa3dd20edbd2a91640ce35e54c6887f0ee5a1a679"
       }
-    ],
-    "viewkey": "807079280293998634d66e745562edaaca45c0a75c8290603578b54e9397e90a"
+    ]
   },
   "status": "success"
 }

@@ -324,6 +324,7 @@ namespace crow
 #pragma once
 
 #include <boost/asio.hpp>
+#include <boost/asio/deadline_timer.hpp>
 #include <deque>
 #include <functional>
 #include <chrono>
@@ -389,7 +390,7 @@ namespace crow
                 }
             }
 
-            void set_io_service(boost::asio::io_service& io_service)
+            void set_io_service(boost::asio::io_context& io_service)
             {
                 io_service_ = &io_service;
             }
@@ -399,7 +400,7 @@ namespace crow
             }
 
         private:
-            boost::asio::io_service* io_service_{};
+            boost::asio::io_context* io_service_{};
             std::deque<std::pair<decltype(std::chrono::steady_clock::now()), std::function<void()>>> dq_;
             int step_{};
         };
@@ -1116,12 +1117,12 @@ namespace crow
     struct SocketAdaptor
     {
         using context = void;
-        SocketAdaptor(boost::asio::io_service& io_service, context*)
+        SocketAdaptor(boost::asio::io_context& io_service, context*)
             : socket_(io_service)
         {
         }
 
-        boost::asio::io_service& get_io_service()
+        boost::asio::io_context& get_io_service()
         {
             return GET_IO_SERVICE(socket_);
         }
@@ -1186,7 +1187,7 @@ namespace crow
     {
         using context = boost::asio::ssl::context;
         using ssl_socket_t = boost::asio::ssl::stream<tcp::socket>;
-        SSLAdaptor(boost::asio::io_service& io_service, context* ctx)
+        SSLAdaptor(boost::asio::io_context& io_service, context* ctx)
             : ssl_socket_(new ssl_socket_t(io_service, *ctx))
         {
         }
@@ -1248,7 +1249,7 @@ namespace crow
             }
         }
 
-        boost::asio::io_service& get_io_service()
+        boost::asio::io_context& get_io_service()
         {
             return GET_IO_SERVICE(raw_socket());
         }
@@ -2181,7 +2182,7 @@ namespace crow
         std::string remoteIpAddress; ///< The IP address from which the request was sent.
 
         void* middleware_context{};
-        boost::asio::io_service* io_service{};
+        boost::asio::io_context* io_service{};
 
         /// Construct an empty request. (sets the method to `GET`)
         request()
@@ -2209,14 +2210,14 @@ namespace crow
         template<typename CompletionHandler>
         void post(CompletionHandler handler)
         {
-            io_service->post(handler);
+            boost::asio::post(*io_service, std::move(handler));
         }
 
         /// Send the request with a completion handler.
         template<typename CompletionHandler>
         void dispatch(CompletionHandler handler)
         {
-            io_service->dispatch(handler);
+            boost::asio::dispatch(*io_service, std::move(handler));
         }
 
     };
@@ -2333,14 +2334,14 @@ namespace crow
                 template<typename CompletionHandler>
                 void dispatch(CompletionHandler handler)
                 {
-                    adaptor_.get_io_service().dispatch(handler);
+                    boost::asio::dispatch(adaptor_.get_io_service(), std::move(handler));
                 }
 
                 /// Send data through the socket and return immediately.
                 template<typename CompletionHandler>
                 void post(CompletionHandler handler)
                 {
-                    adaptor_.get_io_service().post(handler);
+                    boost::asio::post(adaptor_.get_io_service(), std::move(handler));
                 }
 
                 /// Send a "Ping" message.
@@ -7328,6 +7329,12 @@ typedef unsigned __int64 uint64_t;
 # define CROW_HTTP_MAX_HEADER_SIZE (80*1024)
 #endif
 
+/* Bound request buffering even when Crow is exposed without a reverse proxy.
+ * Deployments that need a different limit may override this at compile time. */
+#ifndef CROW_HTTP_MAX_BODY_SIZE
+# define CROW_HTTP_MAX_BODY_SIZE (8*1024*1024)
+#endif
+
 typedef struct http_parser http_parser;
 typedef struct http_parser_settings http_parser_settings;
 
@@ -9985,6 +9992,11 @@ namespace crow
         static int on_body(http_parser* self_, const char* at, size_t length)
         {
             HTTPParser* self = static_cast<HTTPParser*>(self_);
+            if (self->body.size() > CROW_HTTP_MAX_BODY_SIZE
+                || length > CROW_HTTP_MAX_BODY_SIZE - self->body.size())
+            {
+                return 1;
+            }
             self->body.insert(self->body.end(), at, at+length);
             return 0;
         }
@@ -10281,7 +10293,7 @@ namespace crow
         friend struct crow::response;
     public:
         Connection(
-            boost::asio::io_service& io_service, 
+            boost::asio::io_context& io_service,
             Handler* handler, 
             const std::string& server_name,
             std::tuple<Middlewares...>* middlewares,
@@ -10820,7 +10832,7 @@ namespace crow
     {
     public:
     Server(Handler* handler, std::string bindaddr, uint16_t port, std::string server_name = "Crow/0.3", std::tuple<Middlewares...>* middlewares = nullptr, uint16_t concurrency = 1, typename Adaptor::context* adaptor_ctx = nullptr)
-            : acceptor_(io_service_, tcp::endpoint(boost::asio::ip::address::from_string(bindaddr), port)),
+            : acceptor_(io_service_, tcp::endpoint(boost::asio::ip::make_address(bindaddr), port)),
             signals_(io_service_, SIGINT, SIGTERM),
             tick_timer_(io_service_),
             handler_(handler),
@@ -10854,7 +10866,7 @@ namespace crow
         void run()
         {
             for(int i = 0; i < concurrency_;  i++)
-                io_service_pool_.emplace_back(new boost::asio::io_service());
+                io_service_pool_.emplace_back(new boost::asio::io_context());
             get_cached_date_str_pool_.resize(concurrency_);
             timer_queue_pool_.resize(concurrency_);
 
@@ -10977,7 +10989,7 @@ namespace crow
         }
 
     private:
-        asio::io_service& pick_io_service()
+        asio::io_context& pick_io_service()
         {
             // TODO load balancing
             roundrobin_index_++;
@@ -10988,7 +11000,7 @@ namespace crow
 
         void do_accept()
         {
-            asio::io_service& is = pick_io_service();
+            asio::io_context& is = pick_io_service();
             auto p = new Connection<Adaptor, Handler, Middlewares...>(
                 is, handler_, server_name_, middlewares_,
                 get_cached_date_str_pool_[roundrobin_index_], *timer_queue_pool_[roundrobin_index_],
@@ -10998,7 +11010,7 @@ namespace crow
                 {
                     if (!ec)
                     {
-                        is.post([p]
+                        boost::asio::post(is, [p]
                         {
                             p->start();
                         });
@@ -11012,8 +11024,8 @@ namespace crow
         }
 
     private:
-        asio::io_service io_service_;
-        std::vector<std::unique_ptr<asio::io_service>> io_service_pool_;
+        asio::io_context io_service_;
+        std::vector<std::unique_ptr<asio::io_context>> io_service_pool_;
         std::vector<detail::dumb_timer_queue*> timer_queue_pool_;
         std::vector<std::function<std::string()>> get_cached_date_str_pool_;
         tcp::acceptor acceptor_;

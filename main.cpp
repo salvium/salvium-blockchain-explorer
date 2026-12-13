@@ -17,12 +17,30 @@ using namespace std;
 
 namespace myxmr
 {
+inline void
+add_browser_security_headers(crow::response& response)
+{
+    response.add_header("Cache-Control", "no-store");
+    response.add_header("Pragma", "no-cache");
+    response.add_header("X-Content-Type-Options", "nosniff");
+    response.add_header("X-Frame-Options", "DENY");
+    response.add_header("Referrer-Policy", "no-referrer");
+    response.add_header("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+    response.add_header(
+            "Content-Security-Policy",
+            "default-src 'self'; base-uri 'none'; object-src 'none'; "
+            "frame-ancestors 'none'; form-action 'self'; img-src 'self' data:; "
+            "style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; "
+            "connect-src 'self'");
+}
+
 struct htmlresponse: public crow::response
 {
     htmlresponse(string&& _body)
             : crow::response {std::move(_body)}
     {
         add_header("Content-Type", "text/html; charset=utf-8");
+        add_browser_security_headers(*this);
     }
 };
 
@@ -33,7 +51,20 @@ struct jsonresponse: public crow::response
     {
         add_header("Access-Control-Allow-Origin", "*");
         add_header("Access-Control-Allow-Headers", "Content-Type");
-        add_header("Content-Type", "application/json");
+        add_header("Content-Type", "application/json; charset=utf-8");
+        add_browser_security_headers(*this);
+    }
+};
+
+// Responses produced from a private view key or transaction private key must
+// never be readable by another origin.
+struct privatejsonresponse: public crow::response
+{
+    privatejsonresponse(const nlohmann::json& _body)
+            : crow::response {_body.dump()}
+    {
+        add_header("Content-Type", "application/json; charset=utf-8");
+        add_browser_security_headers(*this);
     }
 };
 }
@@ -464,21 +495,6 @@ main(int ac, const char* av[])
         return myxmr::htmlresponse(std::move(response));
     });
 
-    CROW_ROUTE(app, "/myoutputs/<string>/<string>/<string>")
-    ([&](const crow::request& req, string tx_hash,
-        string xmr_address, string viewkey)
-     {
-
-        string domain = get_domain(req);
-
-        return myxmr::htmlresponse(xmrblocks.show_my_outputs(
-                                         remove_bad_chars(tx_hash),
-                                         remove_bad_chars(xmr_address),
-                                         remove_bad_chars(viewkey),
-                                         string {},
-                                         domain));
-    });
-
     CROW_ROUTE(app, "/prove").methods("POST"_method)
         ([&](const crow::request& req) -> myxmr::htmlresponse 
          {
@@ -511,21 +527,6 @@ main(int ac, const char* av[])
                                         domain));
     });
 
-
-    CROW_ROUTE(app, "/prove/<string>/<string>/<string>")
-    ([&](const crow::request& req, string tx_hash,
-         string xmr_address, string tx_prv_key) 
-     {
-
-        string domain = get_domain(req);
-
-        return myxmr::htmlresponse(xmrblocks.show_prove(
-                                    remove_bad_chars(tx_hash),
-                                    remove_bad_chars(xmr_address),
-                                    remove_bad_chars(tx_prv_key),
-                                    string {},
-                                    domain));
-    });
 
     if (enable_pusher)
     {
@@ -780,32 +781,30 @@ main(int ac, const char* av[])
             return r;
         });
 
-        CROW_ROUTE(app, "/api/outputs").methods("GET"_method)
+        CROW_ROUTE(app, "/api/outputs").methods("POST"_method)
         ([&](const crow::request &req) {
 
-            string tx_hash = regex_search(req.raw_url, regex {"txhash=\\w+"}) ?
-                             req.url_params.get("txhash") : "";
+            map<std::string, std::string> post_body
+                    = xmreg::parse_crow_post_data(req.body);
 
-            string address = regex_search(req.raw_url, regex {"address=\\w+"}) ?
-                             req.url_params.get("address") : "";
-
-            string viewkey = regex_search(req.raw_url, regex {"viewkey=\\w+"}) ?
-                             req.url_params.get("viewkey") : "";
+            string tx_hash = post_body.count("txhash") ? post_body["txhash"] : "";
+            string address = post_body.count("address") ? post_body["address"] : "";
+            string viewkey = post_body.count("viewkey") ? post_body["viewkey"] : "";
 
             bool tx_prove{false};
 
             try
             {
-                tx_prove = regex_search(req.raw_url, regex {"txprove=[01]"}) ?
-                           boost::lexical_cast<bool>(req.url_params.get("txprove")) :
-                           false;
+                tx_prove = post_body.count("txprove")
+                           ? boost::lexical_cast<bool>(post_body["txprove"])
+                           : false;
             }
             catch (const boost::bad_lexical_cast &e)
             {
                 cerr << "Cant parse tx_prove as bool. Using default value" << endl;
             }
 
-            myxmr::jsonresponse r{xmrblocks.json_outputs(
+            myxmr::privatejsonresponse r{xmrblocks.json_outputs(
                     remove_bad_chars(tx_hash),
                     remove_bad_chars(address),
                     remove_bad_chars(viewkey),
@@ -814,27 +813,23 @@ main(int ac, const char* av[])
             return r;
         });
 
-        CROW_ROUTE(app, "/api/outputsblocks").methods("GET"_method)
+        CROW_ROUTE(app, "/api/outputsblocks").methods("POST"_method)
         ([&](const crow::request &req) {
 
-            string limit = regex_search(req.raw_url, regex {"limit=\\d+"}) ?
-                           req.url_params.get("limit") : "3";
+            map<std::string, std::string> post_body
+                    = xmreg::parse_crow_post_data(req.body);
 
-            string address = regex_search(req.raw_url, regex {"address=\\w+"}) ?
-                             req.url_params.get("address") : "";
-
-            string viewkey = regex_search(req.raw_url, regex {"viewkey=\\w+"}) ?
-                             req.url_params.get("viewkey") : "";
+            string limit = post_body.count("limit") ? post_body["limit"] : "3";
+            string address = post_body.count("address") ? post_body["address"] : "";
+            string viewkey = post_body.count("viewkey") ? post_body["viewkey"] : "";
 
             bool in_mempool_aswell {false};
 
             try
             {
-                in_mempool_aswell = regex_search(
-                        req.raw_url, regex {"mempool=[01]"}) ?
-                           boost::lexical_cast<bool>(
-                                   req.url_params.get("mempool")) :
-                           false;
+                in_mempool_aswell = post_body.count("mempool")
+                                    ? boost::lexical_cast<bool>(post_body["mempool"])
+                                    : false;
             }
             catch (const boost::bad_lexical_cast &e)
             {
@@ -842,7 +837,7 @@ main(int ac, const char* av[])
                      << endl;
             }
 
-            myxmr::jsonresponse r{xmrblocks.json_outputsblocks(
+            myxmr::privatejsonresponse r{xmrblocks.json_outputsblocks(
                     remove_bad_chars(limit),
                     remove_bad_chars(address),
                     remove_bad_chars(viewkey),

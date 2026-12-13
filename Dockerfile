@@ -1,16 +1,15 @@
-# Use ubuntu:20.04 as base for builder stage image
-FROM ubuntu:24.04 as builder
+# Pin the build and runtime base to one reviewed multi-architecture image.
+FROM ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391 AS builder
 
-# Set Salvium branch/tag to be used for salviumd compilation
-
-ARG MONERO_BRANCH=develop
+# Exact Salvium revision used for the explorer build. Override deliberately
+# with --build-arg SALVIUM_REF=<full commit> when updating.
+ARG SALVIUM_REF=46115d1bcf2c70ddc7c60ef544359f16f57b75f5
 
 # Added DEBIAN_FRONTEND=noninteractive to workaround tzdata prompt on installation
 ENV DEBIAN_FRONTEND="noninteractive"
 
 # Install dependencies for monerod and xmrblocks compilation
 RUN apt-get update \
-    && apt-get upgrade -y \
     && apt-get install -y --no-install-recommends \
     git \
     build-essential \
@@ -44,14 +43,14 @@ ENV MONERO_DIR="/root/salvium"
 
 WORKDIR /root
 
-# Clone and compile monerod with all available threads
+# Clone and compile Salvium with all available threads.
 ARG NPROC
-RUN git clone --recursive --branch ${MONERO_BRANCH} https://github.com/salvium/salvium.git \
+RUN git clone https://github.com/salvium/salvium.git \
     && cd salvium \
-    && test -z "$NPROC" && nproc > /nproc || echo -n "$NPROC" > /nproc && make -j"$(cat /nproc)" release
-
-# Remove the MX25519 shared lib - xmrblocks needs the static build
-RUN rm /root/salvium/build/release/external/mx25519/libmx25519.so
+    && git checkout --detach "${SALVIUM_REF}" \
+    && git submodule update --init --recursive \
+    && test -z "$NPROC" && nproc > /nproc || echo -n "$NPROC" > /nproc \
+    && make USE_SINGLE_BUILDDIR=1 -j"$(cat /nproc)" release-static
 
 # Copy and cmake/make xmrblocks with all available threads
 COPY . /root/salvium-blockchain-explorer/
@@ -61,15 +60,14 @@ RUN MONERO_DIR=/root/salvium cmake .. && make -j"$(cat /nproc)"
 # Use ldd and awk to bundle up dynamic libraries for the final image
 RUN zip /lib.zip $(ldd xmrblocks | grep -E '/[^\ ]*' -o)
 
-# Use ubuntu:20.04 as base for final image
-FROM ubuntu:24.04
+# Use the exact same reviewed base for the final image.
+FROM ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391
 
 # Added DEBIAN_FRONTEND=noninteractive to workaround tzdata prompt on installation
 ENV DEBIAN_FRONTEND="noninteractive"
 
 # Install unzip to handle bundled libs from builder stage
 RUN apt-get update \
-    && apt-get upgrade -y \
     && apt-get install -y --no-install-recommends unzip \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
@@ -94,7 +92,7 @@ VOLUME /home/salvium/.salvium
 # Expose default explorer http port
 EXPOSE 8081
 
-ENTRYPOINT ["/bin/sh", "-c"]
+ENTRYPOINT ["/home/salvium/xmrblocks"]
 
 # Set sane defaults that are overridden if the user passes any commands
-CMD ["./xmrblocks --enable-json-api --enable-autorefresh-option  --enable-pusher"]
+CMD ["--bindaddr=0.0.0.0", "--enable-json-api", "--enable-autorefresh-option"]

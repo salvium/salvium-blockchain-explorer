@@ -42,12 +42,20 @@ foreach (l ${LIBS})
 
 	string(TOUPPER ${l} L)
 
-	find_library(Xmr_${L}_LIBRARY
-		NAMES ${l}
-		PATHS ${CMAKE_LIBRARY_PATH}
-		PATH_SUFFIXES "/src/${l}" "/src/" "/external/db_drivers/lib${l}" "/lib" "/src/crypto" "/src/crypto/wallet" "/contrib/epee/src" "/external/easylogging++/" "/external/${l}" "external/miniupnp/miniupnpc"  "external/mx25519"
-		NO_DEFAULT_PATH
-	)
+	if (l STREQUAL "mx25519" AND EXISTS "${MONERO_BUILD_DIR}/external/mx25519/libmx25519.a")
+		# mx25519 hides its API in the shared object; consumers must use the
+		# static archive just as Salvium itself does.
+		set(Xmr_${L}_LIBRARY
+			"${MONERO_BUILD_DIR}/external/mx25519/libmx25519.a"
+			CACHE FILEPATH "Salvium ${l} library" FORCE)
+	else()
+		find_library(Xmr_${L}_LIBRARY
+			NAMES ${l}
+			PATHS ${CMAKE_LIBRARY_PATH}
+			PATH_SUFFIXES "/src/${l}" "/src/" "/external/db_drivers/lib${l}" "/lib" "/src/crypto" "/src/crypto/wallet" "/contrib/epee/src" "/external/easylogging++/" "/external/${l}" "external/miniupnp/miniupnpc"  "external/mx25519"
+			NO_DEFAULT_PATH
+		)
+	endif()
 
 	set(Xmr_${L}_LIBRARIES ${Xmr_${L}_LIBRARY})
 

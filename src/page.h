@@ -1994,8 +1994,8 @@ show_my_outputs(string tx_hash_str,
 
     if (!xmreg::parse_str_secret_key(viewkey_str, multiple_tx_secret_keys))
     {
-        cerr << "Cant parse the private key: " << viewkey_str << endl;
-        return string("Cant parse private key: " + viewkey_str);
+        cerr << "Cant parse the supplied private key" << endl;
+        return string("Cant parse the supplied private key");
     }
     if (multiple_tx_secret_keys.size() == 1)
     {
@@ -2136,13 +2136,6 @@ show_my_outputs(string tx_hash_str,
     string pid_str   = pod_to_hex(txd.payment_id);
     string pid8_str  = pod_to_hex(txd.payment_id8);
 
-    string shortcut_url = tx_prove 
-                    ? string("/prove") : string("/myoutputs")
-                          + '/' + tx_hash_str
-                          + '/' + xmr_address_str
-                          + '/' + viewkey_str;
-
-
     string viewkey_str_partial = viewkey_str;
 
     // dont show full private keys. Only file first and last letters
@@ -2170,8 +2163,7 @@ show_my_outputs(string tx_hash_str,
             {"payment_id"           , pid_str},
             {"payment_id8"          , pid8_str},
             {"decrypted_payment_id8", string{}},
-            {"tx_prove"             , tx_prove},
-            {"shortcut_url"         , shortcut_url}
+            {"tx_prove"             , tx_prove}
     };
 
     string server_time_str = xmreg::timestamp_to_str_gm(server_timestamp, "%F");
@@ -3793,7 +3785,7 @@ show_checkrawkeyimgs(string raw_data, string viewkey_str)
 
     if (!xmreg::parse_str_secret_key(viewkey_str, prv_view_key))
     {
-        string error_msg = fmt::format("Cant parse the private key: " + viewkey_str);
+        string error_msg = "Cant parse the supplied private key";
 
         context["has_error"] = true;
         context["error_msg"] = error_msg;
@@ -3860,8 +3852,7 @@ show_checkrawkeyimgs(string raw_data, string viewkey_str)
 
     context.insert({"address"        , REMOVE_HASH_BRAKETS(
             xmreg::print_address(address_info, nettype))});
-    context.insert({"viewkey"        , REMOVE_HASH_BRAKETS(
-                                                           fmt::format("{:s}", secret_key_explicit_print_ref{prv_view_key}))});
+    context.insert({"viewkey"        , string("[redacted]")});
     context.insert({"has_total_xmr"  , false});
     context.insert({"total_xmr"      , string{}});
     context.insert({"key_imgs"       , mstch::array{}});
@@ -3939,7 +3930,7 @@ show_checkcheckrawoutput(string raw_data, string viewkey_str)
 
     if (!xmreg::parse_str_secret_key(viewkey_str, prv_view_key))
     {
-        string error_msg = fmt::format("Cant parse the private key: " + viewkey_str);
+        string error_msg = "Cant parse the supplied private key";
 
         context["has_error"] = true;
         context["error_msg"] = error_msg;
@@ -3994,7 +3985,7 @@ show_checkcheckrawoutput(string raw_data, string viewkey_str)
 
     context.insert({"address"        , REMOVE_HASH_BRAKETS(
             xmreg::print_address(address_info, nettype))});
-    context.insert({"viewkey"        , pod_to_hex(unwrap(unwrap(prv_view_key)))});
+    context.insert({"viewkey"        , string("[redacted]")});
     context.insert({"has_total_xmr"  , false});
     context.insert({"total_xmr"      , string{}});
     context.insert({"output_keys"    , mstch::array{}});
@@ -5469,8 +5460,7 @@ json_outputs(string tx_hash_str,
     if (!xmreg::parse_str_secret_key(viewkey_str, prv_view_key))
     {
         j_response["status"]  = "error";
-        j_response["message"] = "Cant parse view key or tx private key: "
-                                + viewkey_str;
+        j_response["message"] = "Cant parse the supplied view key or transaction private key";
         return j_response;
     }
 
@@ -5613,7 +5603,6 @@ json_outputs(string tx_hash_str,
     // matches to what was used to produce response.
     j_data["tx_hash"]  = pod_to_hex(txd.hash);
     j_data["address"]  = pod_to_hex(address_info.address);
-    j_data["viewkey"]  = pod_to_hex(unwrap(unwrap(prv_view_key)));
     j_data["tx_prove"] = tx_prove;
     j_data["tx_confirmations"] = txd.no_confirmations;
     j_data["tx_timestamp"] = tx_timestamp;
@@ -5689,8 +5678,7 @@ json_outputsblocks(string _limit,
     if (!xmreg::parse_str_secret_key(viewkey_str, prv_view_key))
     {
         j_response["status"]  = "error";
-        j_response["message"] = "Cant parse view key: "
-                                + viewkey_str;
+        j_response["message"] = "Cant parse the supplied view key";
         return j_response;
     }
 
@@ -5797,7 +5785,6 @@ json_outputsblocks(string _limit,
     // check if submited data in the request
     // matches to what was used to produce response.
     j_data["address"]  = pod_to_hex(address_info.address);
-    j_data["viewkey"]  = pod_to_hex(unwrap(unwrap(prv_view_key)));
     j_data["limit"]    = _limit;
     j_data["height"]   = height;
     j_data["mempool"]  = in_mempool_aswell;
