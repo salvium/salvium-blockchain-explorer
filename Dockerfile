@@ -50,7 +50,17 @@ RUN git clone https://github.com/salvium/salvium.git \
     && git checkout --detach "${SALVIUM_REF}" \
     && git submodule update --init --recursive \
     && test -z "$NPROC" && nproc > /nproc || echo -n "$NPROC" > /nproc \
-    && make USE_SINGLE_BUILDDIR=1 -j"$(cat /nproc)" release-static
+    && if [ "${SALVIUM_REF}" = "9aece4900ba42742d5957ea5ebda96478f1268b3" ]; then \
+         cmake -S . -B build/release \
+           -D CMAKE_BUILD_TYPE=Release \
+           -D BUILD_TESTS=OFF \
+           -D BUILD_DOCUMENTATION=OFF \
+           -D BUILD_SHARED_LIBS=OFF \
+           -D USE_DEVICE_TREZOR=OFF \
+         && cmake --build build/release --parallel "$(cat /nproc)"; \
+       else \
+         make USE_SINGLE_BUILDDIR=1 -j"$(cat /nproc)" release-static; \
+       fi
 
 # Copy and cmake/make xmrblocks with all available threads
 COPY . /root/salvium-blockchain-explorer/
