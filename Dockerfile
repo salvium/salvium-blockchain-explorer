@@ -83,6 +83,7 @@ RUN export MONERO_DIR=/root/salvium \
          cmake .. \
            -DCMAKE_PREFIX_PATH="${DEPENDS_PREFIX}" \
            -DBoost_DIR="${DEPENDS_PREFIX}/lib/cmake/Boost-1.92.0" \
+           -DBoost_INCLUDE_DIR="${DEPENDS_PREFIX}/include" \
            -DBoost_NO_SYSTEM_PATHS=ON \
            -DBoost_USE_STATIC_LIBS=ON \
          && grep -Fq \
