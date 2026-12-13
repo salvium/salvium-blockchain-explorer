@@ -114,4 +114,9 @@ int main()
     crow::utility::sanitize_filename(unsafe_filename);
     assert(unsafe_filename.find("..") == std::string::npos);
     assert(unsafe_filename.front() != '/');
+
+    crow::response missing_static_file;
+    missing_static_file.set_static_file_info("static/../../../missing-file");
+    assert(missing_static_file.code == 404);
+    assert(!missing_static_file.is_static_type());
 }
