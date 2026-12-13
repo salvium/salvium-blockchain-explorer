@@ -76,4 +76,27 @@ int main()
             misleading_request, "page", "0") == "0");
     assert(myxmr::decimal_query_value_or(
             misleading_request, "limit", "25") == "25");
+
+    crow::query_string trailing_percent("/?value=%");
+    const char* trailing_percent_value = trailing_percent.get("value");
+    assert(trailing_percent_value != nullptr);
+    assert(std::string(trailing_percent_value).empty());
+
+    crow::query_string one_hex_digit("/?value=%2");
+    const char* one_hex_digit_value = one_hex_digit.get("value");
+    assert(one_hex_digit_value != nullptr);
+    assert(std::string(one_hex_digit_value).empty());
+
+    char scanned_value[16]{};
+    assert(crow::qs_scanvalue(
+            "missing", "/?page=1", scanned_value, sizeof(scanned_value))
+           == nullptr);
+
+    crow::response response_headers;
+    response_headers.add_header("X-Test\r\nInjected", "safe\r\nvalue");
+    assert(response_headers.get_header_value("X-TestInjected") == "safevalue");
+
+    crow::request request_headers;
+    request_headers.add_header("X-Test\r\nInjected", "safe\r\nvalue");
+    assert(request_headers.get_header_value("X-TestInjected") == "safevalue");
 }
