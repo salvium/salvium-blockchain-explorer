@@ -3113,12 +3113,14 @@ namespace crow
             template<typename Stream, typename Adaptor>
             void write_streamed(Stream& is, Adaptor& adaptor)
             {
+                std::vector<asio::const_buffer> buffers(1);
                 char buf[16384];
-                while (is.read(buf, sizeof(buf)).gcount() > 0)
+                is.read(buf, sizeof(buf));
+                while (is.gcount() > 0)
                 {
-                    std::vector<asio::const_buffer> buffers;
-                    buffers.push_back(boost::asio::buffer(buf));
+                    buffers[0] = boost::asio::buffer(buf, is.gcount());
                     write_buffer_list(buffers, adaptor);
+                    is.read(buf, sizeof(buf));
                 }
             }
 
