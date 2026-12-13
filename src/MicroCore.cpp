@@ -42,8 +42,10 @@ MicroCore::init(const string& _blockchain_path, network_type nt)
 
     nettype = nt;
 
-    db_flags |= MDB_RDONLY;
-    db_flags |= MDB_NOLOCK;
+    // BlockchainLMDB::open expects the core's DBF_* flags, not LMDB's
+    // MDB_* flags. Passing MDB_RDONLY here was interpreted as a writable
+    // database open by current Salvium core releases.
+    db_flags |= DBF_RDONLY;
 
     BlockchainDB* db = nullptr;
     db = new BlockchainLMDB();
