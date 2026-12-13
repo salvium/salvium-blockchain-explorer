@@ -19,6 +19,7 @@ RUN apt-get update \
     doxygen \
     pkg-config \
     ca-certificates \
+    curl \
     zip \
     libboost-all-dev \
     libunbound-dev \
