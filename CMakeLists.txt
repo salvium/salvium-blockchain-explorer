@@ -53,18 +53,21 @@ include(MyUtils)
 
 find_package(Monero)
 
-# find boost
-find_package(Boost COMPONENTS
-        system
+# Find Boost headers first so header-only Boost.System releases do not require
+# a library package that no longer exists. Older releases still need it.
+find_package(Boost REQUIRED)
+set(EXPLORER_BOOST_COMPONENTS
         filesystem
         thread
         date_time
         chrono
         regex
         serialization
-        program_options
-        date_time
-        REQUIRED)
+        program_options)
+if (Boost_VERSION_STRING VERSION_LESS "1.69.0")
+    list(APPEND EXPLORER_BOOST_COMPONENTS system)
+endif()
+find_package(Boost COMPONENTS ${EXPLORER_BOOST_COMPONENTS} REQUIRED)
 
 # Salvium carries a std::variant serialization shim for older Boost releases.
 # New Boost releases provide the same implementation in variant.hpp; suppress
