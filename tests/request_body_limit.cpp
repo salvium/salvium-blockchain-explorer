@@ -87,6 +87,16 @@ int main()
     assert(one_hex_digit_value != nullptr);
     assert(std::string(one_hex_digit_value).empty());
 
+    std::string many_parameters = "/?";
+    for (unsigned index = 0; index < 300; ++index)
+    {
+        if (index != 0)
+            many_parameters += '&';
+        many_parameters += "p" + std::to_string(index) + "=1";
+    }
+    crow::query_string bounded_parameters(many_parameters);
+    assert(bounded_parameters.get("p0") != nullptr);
+
     char scanned_value[16]{};
     assert(crow::qs_scanvalue(
             "missing", "/?page=1", scanned_value, sizeof(scanned_value))
@@ -99,4 +109,9 @@ int main()
     crow::request request_headers;
     request_headers.add_header("X-Test\r\nInjected", "safe\r\nvalue");
     assert(request_headers.get_header_value("X-TestInjected") == "safevalue");
+
+    std::string unsafe_filename = "static/../../../etc/passwd";
+    crow::utility::sanitize_filename(unsafe_filename);
+    assert(unsafe_filename.find("..") == std::string::npos);
+    assert(unsafe_filename.front() != '/');
 }

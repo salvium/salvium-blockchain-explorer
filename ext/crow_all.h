@@ -734,11 +734,10 @@ inline int qs_parse(char * qs, char * qs_kv[], int qs_kv_size)
     {
         qs_kv[i] = substr_ptr;
         j = strcspn(substr_ptr, "&");
-        if ( substr_ptr[j] == '\0' ) {  break;  }
+        if ( substr_ptr[j] == '\0' ) { i++; break; }
         substr_ptr += j + 1;
         i++;
     }
-    i++;  // x &'s -> means x iterations of this loop -> means *x+1* k/v pairs
 
     // we only decode the values in place, the keys could have '='s in them
     // which will hose our ability to distinguish keys from values later
@@ -1991,6 +1990,100 @@ template <typename F, typename Set>
             return base64encode(data, size, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_");
         }
 
+        inline static void sanitize_filename(std::string& data, char replacement = '_')
+        {
+            if (data.length() > 255)
+                data.resize(255);
+
+            static const auto to_upper = [](char character) {
+                return character >= 'a' && character <= 'z'
+                       ? character - ('a' - 'A') : character;
+            };
+            auto sanitize_special_file = [](
+                    std::string& source, unsigned offset, const char* pattern,
+                    bool include_number, char replacement_character) {
+                unsigned index = offset;
+                const unsigned length = source.length();
+                const char* pattern_character = pattern;
+                while (*pattern_character)
+                {
+                    if (index >= length
+                        || to_upper(source[index]) != *pattern_character)
+                        return;
+                    ++index;
+                    ++pattern_character;
+                }
+                if (include_number)
+                {
+                    if (index >= length
+                        || source[index] < '1' || source[index] > '9')
+                        return;
+                    ++index;
+                }
+                if (index >= length || source[index] == '.' || source[index] == ':'
+                    || source[index] == '/' || source[index] == '\\')
+                {
+                    source.erase(offset + 1, (index - offset) - 1);
+                    source[offset] = replacement_character;
+                }
+            };
+
+            bool check_special_entry = true;
+            for (unsigned index = 0; index < data.length(); ++index)
+            {
+                if (check_special_entry)
+                {
+                    check_special_entry = false;
+                    switch (to_upper(data[index]))
+                    {
+                        case 'A':
+                            sanitize_special_file(
+                                    data, index, "AUX", false, replacement);
+                            break;
+                        case 'C':
+                            sanitize_special_file(
+                                    data, index, "CON", false, replacement);
+                            sanitize_special_file(
+                                    data, index, "COM", true, replacement);
+                            break;
+                        case 'L':
+                            sanitize_special_file(
+                                    data, index, "LPT", true, replacement);
+                            break;
+                        case 'N':
+                            sanitize_special_file(
+                                    data, index, "NUL", false, replacement);
+                            break;
+                        case 'P':
+                            sanitize_special_file(
+                                    data, index, "PRN", false, replacement);
+                            break;
+                        case '.':
+                            sanitize_special_file(
+                                    data, index, "..", false, replacement);
+                            break;
+                    }
+                }
+
+                const unsigned char character = data[index];
+                if (character < ' '
+                    || (character >= 0x80 && character <= 0x9f)
+                    || character == '?' || character == '<' || character == '>'
+                    || character == ':' || character == '*' || character == '|'
+                    || character == '"')
+                {
+                    data[index] = replacement;
+                }
+                else if (character == '/' || character == '\\')
+                {
+                    if (index == 0)
+                        data[index] = replacement;
+                    else
+                        check_special_entry = true;
+                }
+            }
+        }
+
 
     } // namespace utility
 }
@@ -3083,6 +3176,7 @@ namespace crow
 
         ///Return a static file as the response body
         void set_static_file_info(std::string path){
+            utility::sanitize_filename(path);
             file_info.path = path;
             file_info.statResult = stat(file_info.path.c_str(), &file_info.statbuf);
 #ifdef CROW_ENABLE_COMPRESSION
@@ -6834,6 +6928,8 @@ namespace crow
                         case '"': out += "&quot;"; break;
                         case '\'': out += "&#39;"; break;
                         case '/': out += "&#x2F;"; break;
+                        case '`': out += "&#x60;"; break;
+                        case '=': out += "&#x3D;"; break;
                         default: out += *it; break;
                     }
                 }
@@ -7281,12 +7377,16 @@ namespace crow
 
         inline std::string load_text(const std::string& filename)
         {
-            return detail::get_loader_ref()(filename);
+            std::string filename_sanitized(filename);
+            utility::sanitize_filename(filename_sanitized);
+            return detail::get_loader_ref()(filename_sanitized);
         }
 
         inline template_t load(const std::string& filename)
         {
-            return compile(detail::get_loader_ref()(filename));
+            std::string filename_sanitized(filename);
+            utility::sanitize_filename(filename_sanitized);
+            return compile(detail::get_loader_ref()(filename_sanitized));
         }
     }
 }
