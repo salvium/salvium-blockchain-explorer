@@ -76,7 +76,21 @@ RUN git clone https://github.com/salvium/salvium.git \
 # Copy and cmake/make xmrblocks with all available threads
 COPY . /root/salvium-blockchain-explorer/
 WORKDIR /root/salvium-blockchain-explorer/build
-RUN MONERO_DIR=/root/salvium MONERO_BUILD_DIR="$(cat /monero-build-dir)" cmake .. \
+RUN export MONERO_DIR=/root/salvium \
+    && export MONERO_BUILD_DIR="$(cat /monero-build-dir)" \
+    && DEPENDS_PREFIX=/root/salvium/contrib/depends/x86_64-unknown-linux-gnu \
+    && if [ -f "${DEPENDS_PREFIX}/lib/cmake/Boost-1.92.0/BoostConfig.cmake" ]; then \
+         cmake .. \
+           -DCMAKE_PREFIX_PATH="${DEPENDS_PREFIX}" \
+           -DBoost_DIR="${DEPENDS_PREFIX}/lib/cmake/Boost-1.92.0" \
+           -DBoost_NO_SYSTEM_PATHS=ON \
+           -DBoost_USE_STATIC_LIBS=ON \
+         && grep -Fq \
+           "=${DEPENDS_PREFIX}/lib/cmake/Boost-1.92.0" \
+           CMakeCache.txt; \
+       else \
+         cmake ..; \
+       fi \
     && make -j"$(cat /nproc)"
 
 # Use ldd and awk to bundle up dynamic libraries for the final image
