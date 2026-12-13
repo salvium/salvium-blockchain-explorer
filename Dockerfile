@@ -17,6 +17,14 @@ RUN apt-get update \
     miniupnpc \
     graphviz \
     doxygen \
+    gperf \
+    libtool \
+    autotools-dev \
+    automake \
+    bsdmainutils \
+    python3-zmq \
+    libdbus-1-dev \
+    libharfbuzz-dev \
     pkg-config \
     ca-certificates \
     curl \
@@ -58,19 +66,18 @@ RUN git clone https://github.com/salvium/salvium.git \
            -D BUILD_DOCUMENTATION=OFF \
            -D BUILD_SHARED_LIBS=OFF \
            -D USE_DEVICE_TREZOR=OFF \
-         && cmake --build build/release --parallel "$(cat /nproc)"; \
+         && cmake --build build/release --parallel "$(cat /nproc)" \
+         && echo -n "/root/salvium/build/release" > /monero-build-dir; \
        else \
-         make -j"$(cat /nproc)" pinned-test-deps \
-         && TEST_PREFIX="/root/salvium/build/pinned-deps/$(contrib/depends/config.guess)/test" \
-         && make USE_SINGLE_BUILDDIR=1 -j"$(cat /nproc)" \
-              CMAKE_ARGS="-D CMAKE_PREFIX_PATH=${TEST_PREFIX} -D Boost_DIR=${TEST_PREFIX}/lib/cmake/Boost-1.92.0 -D BOOST_IGNORE_SYSTEM_PATHS=ON" \
-              release-static; \
+         make -j"$(cat /nproc)" depends target=x86_64-unknown-linux-gnu \
+         && echo -n "/root/salvium/build/x86_64-unknown-linux-gnu/release" > /monero-build-dir; \
        fi
 
 # Copy and cmake/make xmrblocks with all available threads
 COPY . /root/salvium-blockchain-explorer/
 WORKDIR /root/salvium-blockchain-explorer/build
-RUN MONERO_DIR=/root/salvium cmake .. && make -j"$(cat /nproc)"
+RUN MONERO_DIR=/root/salvium MONERO_BUILD_DIR="$(cat /monero-build-dir)" cmake .. \
+    && make -j"$(cat /nproc)"
 
 # Use ldd and awk to bundle up dynamic libraries for the final image
 RUN zip /lib.zip $(ldd xmrblocks | grep -E '/[^\ ]*' -o)
