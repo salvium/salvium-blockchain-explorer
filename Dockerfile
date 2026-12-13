@@ -60,7 +60,11 @@ RUN git clone https://github.com/salvium/salvium.git \
            -D USE_DEVICE_TREZOR=OFF \
          && cmake --build build/release --parallel "$(cat /nproc)"; \
        else \
-         make USE_SINGLE_BUILDDIR=1 -j"$(cat /nproc)" release-static; \
+         make -j"$(cat /nproc)" pinned-test-deps \
+         && TEST_PREFIX="/root/salvium/build/pinned-deps/$(contrib/depends/config.guess)/test" \
+         && make USE_SINGLE_BUILDDIR=1 -j"$(cat /nproc)" \
+              CMAKE_ARGS="-D CMAKE_PREFIX_PATH=${TEST_PREFIX} -D Boost_DIR=${TEST_PREFIX}/lib/cmake/Boost-1.92.0 -D BOOST_IGNORE_SYSTEM_PATHS=ON" \
+              release-static; \
        fi
 
 # Copy and cmake/make xmrblocks with all available threads
