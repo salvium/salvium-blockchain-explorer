@@ -68,6 +68,9 @@ if (Boost_VERSION_STRING VERSION_LESS "1.69.0")
     list(APPEND EXPLORER_BOOST_COMPONENTS system)
 endif()
 find_package(Boost COMPONENTS ${EXPLORER_BOOST_COMPONENTS} REQUIRED)
+if (Boost_INCLUDE_DIR)
+    set(Boost_INCLUDE_DIRS "${Boost_INCLUDE_DIR}")
+endif()
 
 # Salvium carries a std::variant serialization shim for older Boost releases.
 # New Boost releases provide the same implementation in variant.hpp; suppress

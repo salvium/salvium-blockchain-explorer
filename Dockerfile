@@ -81,7 +81,6 @@ RUN export MONERO_DIR=/root/salvium \
     && DEPENDS_PREFIX=/root/salvium/contrib/depends/x86_64-unknown-linux-gnu \
     && if [ -f "${DEPENDS_PREFIX}/lib/cmake/Boost-1.92.0/BoostConfig.cmake" ]; then \
          cmake .. \
-           -DCMAKE_PREFIX_PATH="${DEPENDS_PREFIX}" \
            -DBoost_DIR="${DEPENDS_PREFIX}/lib/cmake/Boost-1.92.0" \
            -DBoost_INCLUDE_DIR="${DEPENDS_PREFIX}/include" \
            -DBoost_NO_SYSTEM_PATHS=ON \
