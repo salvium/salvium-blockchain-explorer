@@ -5,10 +5,10 @@
 
 #include "ext/crow_all.h"
 #include "src/CmdLineOptions.h"
+#include "src/http_query.h"
 #include "src/MicroCore.h"
 
 #include <fstream>
-#include <regex>
 
 using boost::filesystem::path;
 using xmreg::remove_bad_chars;
@@ -633,7 +633,7 @@ main(int ac, const char* av[])
         return myxmr::htmlresponse(
                 xmrblocks.search(
                     remove_bad_chars(
-                        string(req.url_params.get("value")))));
+                        myxmr::query_value_or(req, "value", ""))));
     });
 
     CROW_ROUTE(app, "/mempool")
@@ -650,8 +650,7 @@ main(int ac, const char* av[])
     CROW_ROUTE(app, "/supply").methods("GET"_method)
     ([&](const crow::request& req) {
       
-      string mode = regex_search(req.raw_url, regex {"mode=\\w+"}) ?
-        req.url_params.get("mode") : "total";
+      string mode = myxmr::word_query_value_or(req, "mode", "total");
             
       return myxmr::htmlresponse(xmrblocks.supply(remove_bad_chars(mode)));
     });
@@ -716,11 +715,9 @@ main(int ac, const char* av[])
         CROW_ROUTE(app, "/api/transactions").methods("GET"_method)
         ([&](const crow::request &req) {
 
-            string page = regex_search(req.raw_url, regex {"page=\\d+"}) ?
-                          req.url_params.get("page") : "0";
+            string page = myxmr::decimal_query_value_or(req, "page", "0");
 
-            string limit = regex_search(req.raw_url, regex {"limit=\\d+"}) ?
-                           req.url_params.get("limit") : "25";
+            string limit = myxmr::decimal_query_value_or(req, "limit", "25");
 
             myxmr::jsonresponse r{xmrblocks.json_transactions(
                     remove_bad_chars(page), remove_bad_chars(limit))};
@@ -731,14 +728,13 @@ main(int ac, const char* av[])
         CROW_ROUTE(app, "/api/mempool").methods("GET"_method)
         ([&](const crow::request &req) {
 
-            string page = regex_search(req.raw_url, regex {"page=\\d+"}) ?
-                          req.url_params.get("page") : "0";
+            string page = myxmr::decimal_query_value_or(req, "page", "0");
 
             // default value for limit is some large number, so that
             // a call to api/mempool without any limit return all
             // mempool txs
-            string limit = regex_search(req.raw_url, regex {"limit=\\d+"}) ?
-                           req.url_params.get("limit") : "100000000";
+            string limit = myxmr::decimal_query_value_or(
+                    req, "limit", "100000000");
 
             myxmr::jsonresponse r{xmrblocks.json_mempool(
                     remove_bad_chars(page), remove_bad_chars(limit))};
@@ -773,8 +769,7 @@ main(int ac, const char* av[])
         CROW_ROUTE(app, "/api/supply").methods("GET"_method)
           ([&](const crow::request &req) {
 
-            string mode = regex_search(req.raw_url, regex {"mode=\\w+"}) ?
-              req.url_params.get("mode") : "";
+            string mode = myxmr::word_query_value_or(req, "mode", "");
             
             myxmr::jsonresponse r{xmrblocks.json_supply(remove_bad_chars(mode))};
             

@@ -9219,7 +9219,6 @@ static const int8_t unhex[256] =
 
         if (parser->flags & F_TRAILING) {
           /* End of a chunked request */
-          parser->state = CROW_NEW_MESSAGE();
           CROW_CALLBACK_NOTIFY(message_complete);
           break;
         }
@@ -9269,13 +9268,11 @@ static const int8_t unhex[256] =
 
         /* Exit, the rest of the connect is in a different protocol. */
         if (parser->upgrade) {
-          parser->state = CROW_NEW_MESSAGE();
           CROW_CALLBACK_NOTIFY(message_complete);
           return (p - data) + 1;
         }
 
         if (parser->flags & F_SKIPBODY) {
-          parser->state = CROW_NEW_MESSAGE();
           CROW_CALLBACK_NOTIFY(message_complete);
         } else if (parser->flags & F_CHUNKED) {
           /* chunked encoding - ignore Content-Length header */
@@ -9283,7 +9280,6 @@ static const int8_t unhex[256] =
         } else {
           if (parser->content_length == 0) {
             /* Content-Length header given but zero: Content-Length: 0\r\n */
-            parser->state = CROW_NEW_MESSAGE();
             CROW_CALLBACK_NOTIFY(message_complete);
           } else if (parser->content_length != CROW_ULLONG_MAX) {
             /* Content-Length header given and non-zero */
@@ -9292,7 +9288,6 @@ static const int8_t unhex[256] =
             if (parser->type == HTTP_REQUEST ||
                 !http_message_needs_eof(parser)) {
               /* Assume content-length 0 - read the next */
-              parser->state = CROW_NEW_MESSAGE();
               CROW_CALLBACK_NOTIFY(message_complete);
             } else {
               /* Read body until EOF */
@@ -9348,7 +9343,6 @@ static const int8_t unhex[256] =
         break;
 
       case s_message_done:
-        parser->state = CROW_NEW_MESSAGE();
         CROW_CALLBACK_NOTIFY(message_complete);
         break;
 
@@ -9901,9 +9895,7 @@ http_parser_version(void) {
 #undef CROW_TOKEN
 #undef CROW_IS_URL_CHAR
 #undef CROW_IS_HOST_CHAR
-#undef CROW_start_state
 #undef CROW_STRICT_CHECK
-#undef CROW_NEW_MESSAGE
 
 #ifdef __cplusplus
 }
@@ -9933,10 +9925,8 @@ namespace crow
     template <typename Handler>
     struct HTTPParser : public http_parser
     {
-        static int on_message_begin(http_parser* self_)
+        static int on_message_begin(http_parser*)
         {
-            HTTPParser* self = static_cast<HTTPParser*>(self_);
-            self->clear();
             return 0;
         }
         static int on_url(http_parser* self_, const char* at, size_t length)
@@ -10008,6 +9998,7 @@ namespace crow
             self->url = self->raw_url.substr(0, self->raw_url.find("?"));
             self->url_params = query_string(self->raw_url);
 
+            self->message_complete = true;
             self->process_message();
             return 0;
         }
@@ -10021,6 +10012,9 @@ namespace crow
         /// Parse a buffer into the different sections of an HTTP request.
         bool feed(const char* buffer, int length)
         {
+            if (message_complete)
+                return true;
+
             const static http_parser_settings settings_{
                 on_message_begin,
                 on_url,
@@ -10051,6 +10045,8 @@ namespace crow
             headers.clear();
             url_params.clear();
             body.clear();
+            message_complete = false;
+            state = s_start_req;
         }
 
         void process_header()
@@ -10089,9 +10085,14 @@ namespace crow
         query_string url_params; ///< What comes after the `?` in the URL.
         std::string body;
 
+        bool message_complete = false;
+
         Handler* handler_; ///< This is currently an HTTP connection object (\ref crow.Connection).
     };
 }
+
+#undef CROW_NEW_MESSAGE
+#undef CROW_start_state
 
 
 
@@ -10337,6 +10338,7 @@ namespace crow
                 if (!ec)
                 {
                     start_deadline();
+                    parser_.clear();
 
                     do_read();
                 }
@@ -10396,7 +10398,7 @@ namespace crow
                     is_invalid_request = true;
                     res = response(400);
                 }
-				if (parser_.is_upgrade())
+				else if (parser_.is_upgrade())
 				{
 					if (req.get_header_value("upgrade") == "h2c")
 					{
@@ -10621,6 +10623,7 @@ namespace crow
             res.end();
             res.clear();
             buffers_.clear();
+            parser_.clear();
         }
 
         void do_write_general()
@@ -10648,6 +10651,7 @@ namespace crow
                 res.end();
                 res.clear();
                 buffers_.clear();
+                parser_.clear();
             }
         }
 
@@ -10709,6 +10713,7 @@ namespace crow
                     is_writing = false;
                     res.clear();
                     res_body_copy_.clear();
+                    parser_.clear();
                     if (!ec)
                     {
                         if (close_connection_)

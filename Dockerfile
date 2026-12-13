@@ -131,4 +131,4 @@ EXPOSE 8081
 ENTRYPOINT ["/home/salvium/xmrblocks"]
 
 # Set sane defaults that are overridden if the user passes any commands
-CMD ["--bindaddr=0.0.0.0", "--enable-json-api", "--enable-autorefresh-option"]
+CMD ["--bindaddr=127.0.0.1", "--enable-json-api", "--enable-autorefresh-option"]

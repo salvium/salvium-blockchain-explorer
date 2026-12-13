@@ -4508,11 +4508,7 @@ get_js_file(string const& fname)
 
 string supply(string mode)
 {
-  if (!CurrentBlockchainStatus::is_thread_running()) {
-    return "Error - emission/supply monitoring thread not enabled.";
-  }
-
-  map<string, uint64_t> supply = CurrentBlockchainStatus::get_circulating_supply();
+  map<string, uint64_t> supply = core_storage->get_db().get_circulating_supply();
   if (mode == "circulating")
     return xmr_amount_to_str(supply["SAL1"], "{:0.8f}");
   else
@@ -5903,17 +5899,14 @@ json_supply(string mode)
   
   json& j_data = j_response["data"];
 
-  if (!CurrentBlockchainStatus::is_thread_running()) {
-    j_data["error"] = "Emission/supply monitoring thread not enabled.";
-    return j_response;
-  }
-
-  map<string, uint64_t> supply = CurrentBlockchainStatus::get_circulating_supply();
+  map<string, uint64_t> supply = core_storage->get_db().get_circulating_supply();
   if (mode == "total" || mode == "TOTAL") {
     j_data["mode"] = "total";
     j_data["amount"] = xmr_amount_to_str(supply["SAL1"] + supply["STAKE"], "{:0.8f}");
-  } else if (mode == "supply" || mode == "SUPPLY") {
-    j_data["mode"] = "supply";
+  } else if (mode == "supply" || mode == "SUPPLY"
+             || mode == "circulating" || mode == "CIRCULATING") {
+    j_data["mode"] = mode == "circulating" || mode == "CIRCULATING"
+                     ? "circulating" : "supply";
     j_data["amount"] = xmr_amount_to_str(supply["SAL1"], "{:0.8f}");
   } else if (mode == "staked" || mode == "STAKED") {
     j_data["mode"] = "staked";

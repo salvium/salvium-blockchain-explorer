@@ -109,20 +109,25 @@ docker build --no-cache --build-arg NPROC=3 --build-arg SALVIUM_REF=<full-commit
 To run it, mount the Salvium blockchain onto the container as volume.
 
 ```
-# either run in foreground
-docker run -it -v <path-to-salvium-blockckain-on-the-host>:/home/salvium/.salvium -p 8081:8081  xmrblocks
+# either run in foreground on the host loopback interface
+docker run -it --network=host -v <path-to-salvium-blockckain-on-the-host>:/home/salvium/.salvium xmrblocks
 
 # or in background
-docker run -it -d -v <path-to-salvium-blockchain-on-the-host>:/home/salvium/.salvium -p 8081:8081  xmrblocks
+docker run -it -d --network=host -v <path-to-salvium-blockchain-on-the-host>:/home/salvium/.salvium xmrblocks
 ```
 
 Example output:
 
 ```
-docker run --rm -it -v /mnt/w7/salvium:/home/monero/.salvium -p 8081:8081 xmrblocks
+docker run --rm -it --network=host -v /mnt/w7/salvium:/home/salvium/.salvium xmrblocks
 Staring in non-ssl mode
-(2020-04-20 16:20:00) [INFO    ] Crow/0.1 server is running at 0.0.0.0:8081 using 1 threads
+(2020-04-20 16:20:00) [INFO    ] Crow/0.1 server is running at 127.0.0.1:8081 using 1 threads
 ```
+
+The image binds to `127.0.0.1` by default. Keep that default with host
+networking, or explicitly publish only a host loopback address when placing a
+reverse proxy in front of the explorer. Do not publish the Crow listener
+directly to the public Internet.
 
 ### Docker Compose example
 
@@ -787,6 +792,20 @@ curl  -w "\n" -X GET "http://127.0.0.1:8081/api/emission"
 ```
 
 Emission only works when the emission monitoring thread is enabled.
+
+#### api/supply
+
+Returns the native SAL supply directly from the blockchain database. This
+endpoint does not require the emission monitoring thread.
+
+```bash
+curl -w "\n" -X GET "http://127.0.0.1:8081/api/supply?mode=total"
+curl -w "\n" -X GET "http://127.0.0.1:8081/api/supply?mode=circulating"
+```
+
+`total` includes liquid and staked SAL. `circulating` returns liquid SAL and
+excludes the currently staked amount. The older `supply` mode remains an alias
+for `circulating` for API compatibility.
 
 #### api/version
 

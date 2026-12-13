@@ -1,6 +1,7 @@
 #define CROW_MAIN
 
 #include "ext/crow_all.h"
+#include "src/http_query.h"
 
 #include <cassert>
 #include <string>
@@ -10,7 +11,9 @@ namespace
 struct handler
 {
     void handle_header() {}
-    void handle() {}
+    void handle() { ++handled; }
+
+    unsigned handled = 0;
 };
 
 std::string request_header(std::size_t content_length)
@@ -37,4 +40,40 @@ int main()
     const std::string rejected_body(CROW_HTTP_MAX_BODY_SIZE + 1, 'b');
     assert(!rejected.feed(rejected_body.data(), rejected_body.size()));
     assert(rejected.body.size() <= CROW_HTTP_MAX_BODY_SIZE);
+
+    const std::string first_request =
+            "GET /first HTTP/1.1\r\nHost: localhost\r\n\r\n";
+    const std::string second_request =
+            "GET /second HTTP/1.1\r\nHost: localhost\r\n\r\n";
+
+    handler pipelined_handler;
+    crow::HTTPParser<handler> pipelined(&pipelined_handler);
+    const std::string pipelined_requests = first_request + second_request;
+    assert(!pipelined.feed(
+            pipelined_requests.data(), pipelined_requests.size()));
+    assert(pipelined_handler.handled == 1);
+    assert(pipelined.url == "/first");
+
+    handler sequential_handler;
+    crow::HTTPParser<handler> sequential(&sequential_handler);
+    assert(sequential.feed(first_request.data(), first_request.size()));
+    assert(sequential_handler.handled == 1);
+    sequential.clear();
+    assert(sequential.feed(second_request.data(), second_request.size()));
+    assert(sequential_handler.handled == 2);
+    assert(sequential.url == "/second");
+
+    crow::request request;
+    request.url_params = crow::query_string("/?page=12&limit=25&mode=total");
+    assert(myxmr::decimal_query_value_or(request, "page", "0") == "12");
+    assert(myxmr::decimal_query_value_or(request, "limit", "100") == "25");
+    assert(myxmr::word_query_value_or(request, "mode", "") == "total");
+    assert(myxmr::query_value_or(request, "missing", "fallback") == "fallback");
+
+    crow::request misleading_request;
+    misleading_request.url_params = crow::query_string("/?xpage=7&page=bad");
+    assert(myxmr::decimal_query_value_or(
+            misleading_request, "page", "0") == "0");
+    assert(myxmr::decimal_query_value_or(
+            misleading_request, "limit", "25") == "25");
 }
