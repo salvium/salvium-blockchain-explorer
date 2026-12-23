@@ -26,6 +26,7 @@
 
 #include "CurrentBlockchainStatus.h"
 #include "MempoolStatus.h"
+#include "public_limits.h"
 
 #include "../ext/crow_all.h"
 
@@ -2009,19 +2010,6 @@ show_my_outputs(string tx_hash_str,
     }
 
 
-    // just to see how would having spend keys could worked
-    // this is from testnet wallet: A2VTvE8bC9APsWFn3mQzgW8Xfcy2SP2CRUArD6ZtthNaWDuuvyhtBcZ8WDuYMRt1HhcnNQvpXVUavEiZ9waTbyBhP6RM8TV
-    // view key: 041a241325326f9d86519b714a9b7f78b29111551757eeb6334d39c21f8b7400
-    // example tx: 430b070e213659a864ec82d674fddb5ccf7073cae231b019ba1ebb4bfdc07a15
-//        string spend_key_str("643fedcb8dca1f3b406b84575ecfa94ba01257d56f20d55e8535385503dacc08");
-//
-//        crypto::secret_key prv_spend_key;
-//        if (!xmreg::parse_str_secret_key(spend_key_str, prv_spend_key))
-//        {
-//            cerr << "Cant parse the prv_spend_key : " << spend_key_str << endl;
-//            return string("Cant parse prv_spend_key : " + spend_key_str);
-//        }
-
     // tx age
     pair<string, string> age;
 
@@ -2137,12 +2125,6 @@ show_my_outputs(string tx_hash_str,
     string pid_str   = pod_to_hex(txd.payment_id);
     string pid8_str  = pod_to_hex(txd.payment_id8);
 
-    string viewkey_str_partial = viewkey_str;
-
-    // dont show full private keys. Only file first and last letters
-    for (size_t i = 3; i < viewkey_str_partial.length() - 2; ++i)
-        viewkey_str_partial[i] = '*';
-
     // initalise page tempate map with basic info about blockchain
     mstch::map context {
             {"testnet"              , testnet},
@@ -2150,7 +2132,7 @@ show_my_outputs(string tx_hash_str,
             {"tx_hash"              , tx_hash_str},
             {"tx_prefix_hash"       , pod_to_hex(txd.prefix_hash)},
             {"xmr_address"          , xmr_address_str},
-            {"viewkey"              , viewkey_str_partial},
+            {"viewkey"              , string("[redacted]")},
             {"tx_pub_key"           , pod_to_hex(txd.pk)},
             {"blk_height"           , tx_blk_height_str},
             {"tx_size"              , fmt::format("{:0.4f}",
@@ -5252,20 +5234,11 @@ json_mempool(string _page, string _limit)
 
     uint64_t no_mempool_txs = mempool_data.size();
 
-    // calculate starting and ending block numbers to show
-    int64_t start_height = limit * page;
-
-    int64_t end_height = start_height + limit;
-
-    end_height = end_height > no_mempool_txs ? no_mempool_txs : end_height;
-
-    // check if start height is not below range
-    start_height = start_height > end_height ? end_height - limit : start_height;
-
-    start_height = start_height < 0 ? 0 : start_height;
-
-    // loop index
-    int64_t i = start_height;
+    const auto window = myxmr::bounded_mempool_page(no_mempool_txs,page,limit);
+    limit = window.limit;
+    const uint64_t end_height = window.end;
+    uint64_t i = window.start;
+    size_t response_bytes = 0;
 
     json j_txs = json::array();
 
@@ -5295,6 +5268,12 @@ json_mempool(string _page, string _limit)
         j_tx["timestamp"]     = mempool_tx->receive_time;
         j_tx["timestamp_utc"] = mempool_tx->timestamp_str;
 
+        response_bytes += j_tx.dump().size();
+        if (response_bytes > 1024 * 1024)
+        {
+            j_data["title"] = "This page exceeds the response limit. Request fewer transactions.";
+            return j_response;
+        }
         j_txs.push_back(j_tx);
 
        ++i;

@@ -4567,14 +4567,14 @@ namespace crow
                 {
                     if (per_method.trie.find(req.url).first)
                     {
-                        CROW_LOG_DEBUG << "Cannot match method " << req.url << " " << method_name(req.method);
+                        CROW_LOG_DEBUG << "Cannot match method " << "[request target omitted]" << " " << method_name(req.method);
                         res = response(405);
                         res.end();
                         return;
                     }
                 }
 
-                CROW_LOG_INFO << "Cannot match rules " << req.url;
+                CROW_LOG_INFO << "Cannot match rules " << "[request target omitted]";
                 res = response(404);
                 res.end();
                 return;
@@ -4585,7 +4585,7 @@ namespace crow
 
             if (rule_index == RULE_SPECIAL_REDIRECT_SLASH)
             {
-                CROW_LOG_INFO << "Redirecting to a url with trailing slash: " << req.url;
+                CROW_LOG_INFO << "Redirecting to a url with trailing slash: " << "[request target omitted]";
                 res = response(301);
 
                 // TODO absolute url building
@@ -4674,7 +4674,7 @@ namespace crow
                     }
                     else
                     {
-                        CROW_LOG_DEBUG << "Cannot match rules " << req.url;
+                        CROW_LOG_DEBUG << "Cannot match rules " << "[request target omitted]";
                         res = response(404);
                         res.end();
                         return;
@@ -4696,7 +4696,7 @@ namespace crow
                 {
                     if (per_method.trie.find(req.url).first)
                     {
-                        CROW_LOG_DEBUG << "Cannot match method " << req.url << " " << method_name(method_actual);
+                        CROW_LOG_DEBUG << "Cannot match method " << "[request target omitted]" << " " << method_name(method_actual);
                         res = response(405);
                         res.end();
                         return;
@@ -4705,12 +4705,12 @@ namespace crow
 
                 if (catchall_rule_.has_handler())
                 {
-                    CROW_LOG_DEBUG << "Cannot match rules " << req.url << ". Redirecting to Catchall rule";
+                    CROW_LOG_DEBUG << "Cannot match rules " << "[request target omitted]" << ". Redirecting to Catchall rule";
                     catchall_rule_.handler_(req, res);
                 }
                 else
                 {
-                    CROW_LOG_DEBUG << "Cannot match rules " << req.url;
+                    CROW_LOG_DEBUG << "Cannot match rules " << "[request target omitted]";
                     res = response(404);
                 }
                 res.end();
@@ -4722,7 +4722,7 @@ namespace crow
 
             if (rule_index == RULE_SPECIAL_REDIRECT_SLASH)
             {
-                CROW_LOG_INFO << "Redirecting to a url with trailing slash: " << req.url;
+                CROW_LOG_INFO << "Redirecting to a url with trailing slash: " << "[request target omitted]";
                 res = response(301);
 
                 // TODO absolute url building
@@ -10546,7 +10546,7 @@ namespace crow
             }
 
             CROW_LOG_INFO << "Request: " << boost::lexical_cast<std::string>(adaptor_.remote_endpoint()) << " " << this << " HTTP/" << parser_.http_major << "." << parser_.http_minor << ' '
-             << method_name(req.method) << " " << req.url;
+             << method_name(req.method);
 
 
             need_to_call_after_handlers_ = false;
@@ -10582,7 +10582,7 @@ namespace crow
         /// Call the after handle middleware and send the write the response to the connection.
         void complete_request()
         {
-            CROW_LOG_INFO << "Response: " << this << ' ' << req_.raw_url << ' ' << res.code << ' ' << close_connection_;
+            CROW_LOG_INFO << "Response: " << this << ' ' << res.code << ' ' << close_connection_;
 
             if (need_to_call_after_handlers_)
             {

@@ -14,16 +14,13 @@ The key features of the Salvium Blockchain Explorer are:
  - showing ring signatures,
  - showing transaction extra field,
  - showing public components of Salvium addresses,
- - decoding which outputs and mixins belong to the given Salvium address and viewkey,
- - can prove that you send Salvium to someone,
  - detailed information about ring members, such as their age, timescale, and ring sizes,
  - showing number of amount output indices,
  - support Salvium testnet and stagnet networks,
- - tx checker and pusher for online pushing of transactions,
- - estimate possible spendings based on address and viewkey,
  - can provide total amount of all miner fees,
  - decoding encrypted payment id,
- - decoding outputs and proving txs sent to sub-address.
+
+Private receipts and payment proofs must be checked in a local wallet. This explorer does not accept private keys or wallet files.
 
 #### Salvium download and compilation
 
@@ -202,7 +199,7 @@ xmrblocks, Onion Monero Blockchain Explorer:
   -h [ --help ] [=arg(=1)] (=0)         produce help message
   -t [ --testnet ] [=arg(=1)] (=0)      use testnet blockchain
   -s [ --stagenet ] [=arg(=1)] (=0)     use stagenet blockchain
-  --enable-pusher [=arg(=1)] (=0)       enable signed transaction pusher
+  --enable-pusher                      retired; enabling it fails at startup
   --enable-mixin-details [=arg(=1)] (=0)
                                         enable mixin details for key images,
                                         e.g., timescale, mixin of mixins, in tx
@@ -509,6 +506,9 @@ Partial results shown:
 
 #### api/mempool
 
+Defaults to 25 transactions; at most 100 per page and 1 MiB of transaction JSON.
+Extreme page numbers return an empty page without overflowing offsets.
+
 Return all txs in the mempool.
 
 ```bash
@@ -600,92 +600,13 @@ Partial results shown:
 ```
 
 
-#### api/outputs (POST)
+#### Retired private-key APIs
 
-For `txprove=0` we check which outputs belong to given address and corresponding viewkey.
-For `txprove=1` we use to prove to the recipient that we sent them founds.
-For this, we use recipient's address and our tx private key as a viewkey value,
- i.e., the `viewkey` form field contains the transaction private key.
-
-Private keys are accepted only in a POST body. They must never be placed in a
-URL, where browser history, reverse-proxy logs and referrer headers can retain
-them. Private API responses also disable cross-origin reads and caching.
-
-Checking outputs:
-
-```bash
-curl -w "\n" -X POST http://127.0.0.1:9081/api/outputs \
-  --data-urlencode "txhash=<transaction-hash>" \
-  --data-urlencode "address=<salvium-address>" \
-  --data-urlencode "viewkey=<private-view-key>" \
-  --data-urlencode "txprove=0"
-```
-
-```json
-{
-  "data": {
-    "address": "42f18fc61586554095b0799b5c4b6f00cdeb26a93b20540d366932c6001617b75db35109fbba7d5f275fef4b9c49e0cc1c84b219ec6ff652fda54f89f7f63c88",
-    "outputs": [
-      {
-        "amount": 34980000000000,
-        "match": true,
-        "output_idx": 0,
-        "output_pubkey": "35d7200229e725c2bce0da3a2f20ef0720d242ecf88bfcb71eff2025c2501fdb"
-      },
-      {
-        "amount": 0,
-        "match": false,
-        "output_idx": 1,
-        "output_pubkey": "44efccab9f9b42e83c12da7988785d6c4eb3ec6e7aa2ae1234e2f0f7cb9ed6dd"
-      }
-    ],
-    "tx_hash": "17049bc5f2d9fbca1ce8dae443bbbbed2fc02f1ee003ffdd0571996905faa831",
-    "tx_prove": false
-  },
-  "status": "success"
-}
-```
-
-Proving transfer:
-
-We use recipient's address (i.e. not our address from which we sent xmr to recipient).
-For the viewkey, use the `tx_private_key` obtained when sending the transaction.
-
-```bash
-curl -w "\n" -X POST http://127.0.0.1:9082/api/outputs \
-  --data-urlencode "txhash=<transaction-hash>" \
-  --data-urlencode "address=<recipient-address>" \
-  --data-urlencode "viewkey=<transaction-private-key>" \
-  --data-urlencode "txprove=1"
-```
-
-```json
-{
-  "data": {
-    "address": "71bef5945b70bc0a31dbbe6cd0bd5884fe694bbfd18fff5f68f709438554fb88a51b1291e378e2f46a0155108782c242cc1be78af229242c36d4f4d1c4f72da2",
-    "outputs": [
-      {
-        "amount": 1000000000000,
-        "match": true,
-        "output_idx": 0,
-        "output_pubkey": "c1bf4dd020b5f0ab70bd672d2f9e800ea7b8ab108b080825c1d6cfc0b7f7ee00"
-      },
-      {
-        "amount": 0,
-        "match": false,
-        "output_idx": 1,
-        "output_pubkey": "8c61fae6ada2a103565dfdd307c7145b2479ddb1dab1eaadfa6c34db65d189d5"
-      }
-    ],
-    "tx_hash": "94782a8c0aa8d8768afa0c040ef0544b63eb5148ca971a024ac402cad313d3b3",
-    "tx_prove": true
-  },
-  "status": "success"
-}
-```
-
-
-Result analogical to the one above.
+`/api/outputs`, `/api/outputsblocks`, `/myoutputs`, `/prove` and wallet-file
+checking/pushing routes have been removed. Use a local wallet. The production
+proxy returns HTTP 410 for historical private-key paths and named secret-key
+queries, including HTTP requests before redirects. The backend has no private
+handler. Do not place wallet keys in URLs, forms or support messages.
 
 #### api/networkinfo
 
@@ -715,62 +636,6 @@ curl  -w "\n" -X GET "http://127.0.0.1:9081/api/networkinfo"
     "tx_count": 1219048,
     "tx_pool_size": 2,
     "white_peerlist_size": 1000
-  },
-  "status": "success"
-}
-```
-
-#### api/outputsblocks (POST)
-
-Search for our outputs in last few blocks (up to 5 blocks), using provided address and viewkey.
-
-
-```bash
-curl -w "\n" -X POST http://127.0.0.1:9081/api/outputsblocks \
-  --data-urlencode "address=<salvium-address>" \
-  --data-urlencode "viewkey=<private-view-key>" \
-  --data-urlencode "limit=5" \
-  --data-urlencode "mempool=1"
-```
-
-Example result:
-
-```json
-{
-  "data": {
-    "address": "0182d5be0f708cecf2b6f9889738bde5c930fad846d5b530e021afd1ae7e24a687ad50af3a5d38896655669079ad0163b4a369f6c852cc816dace5fc7792b72f",
-    "height": 960526,
-    "limit": "5",
-    "mempool": true,
-    "outputs": [
-      {
-        "amount": 33000000000000,
-        "block_no": 0,
-        "in_mempool": true,
-        "output_idx": 1,
-        "output_pubkey": "2417b24fc99b2cbd9459278b532b37f15eab6b09bbfc44f9d17e15cd25d5b44f",
-        "payment_id": "",
-        "tx_hash": "9233708004c51d15f44e86ac1a3b99582ed2bede4aaac6e2dd71424a9147b06f"
-      },
-      {
-        "amount": 2000000000000,
-        "block_no": 960525,
-        "in_mempool": false,
-        "output_idx": 0,
-        "output_pubkey": "9984101f5471dda461f091962f1f970b122d4469077aed6b978a910dc3ed4576",
-        "payment_id": "0000000000000055",
-        "tx_hash": "37825d0feb2e96cd10fa9ec0b990ac2e97d2648c0f23e4f7d68d2298996acefd"
-      },
-      {
-        "amount": 96947454120000,
-        "block_no": 960525,
-        "in_mempool": false,
-        "output_idx": 1,
-        "output_pubkey": "e4bded8e2a9ec4d41682a34d0a37596ec62742b28e74b897fcc00a47fcaa8629",
-        "payment_id": "0000000000000000000000000000000000000000000000000000000000001234",
-        "tx_hash": "4fad5f2bdb6dbd7efc2ce7efa3dd20edbd2a91640ce35e54c6887f0ee5a1a679"
-      }
-    ]
   },
   "status": "success"
 }

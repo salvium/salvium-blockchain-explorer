@@ -241,5 +241,6 @@ if (BUILD_SECURITY_TESTS)
         pthread
         crypto
         ssl)
+    target_compile_options(request_body_limit_test PRIVATE -UNDEBUG)
     add_test(NAME request_body_limit_test COMMAND request_body_limit_test)
 endif()

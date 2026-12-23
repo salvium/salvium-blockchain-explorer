@@ -1,0 +1,12 @@
+# Security changes
+
+## 2026-12-22
+
+- Remove all HTTP routes for private wallet keys, wallet-file checks and signed
+  transaction submission. Remove private-key forms and reject retired feature flags.
+- Do not log request targets, including unmatched legacy key-bearing paths and
+  query strings. Redact remaining private display fields.
+- Bound mempool API pages to 100 transactions and 1 MiB of transaction JSON,
+  default to 25 transactions and prevent page-offset overflow.
+- Run request-parser and pagination assertions in release builds. Add deployment
+  guards for both HTTP redirects and HTTPS, and separate explorer resource limits.

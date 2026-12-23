@@ -130,6 +130,12 @@ main(int ac, const char* av[])
     bool enable_key_image_checker     {*enable_key_image_checker_opt};
     bool enable_autorefresh_option    {*enable_autorefresh_option_opt};
     bool enable_output_key_checker    {*enable_output_key_checker_opt};
+    if (enable_pusher || enable_key_image_checker || enable_output_key_checker)
+    {
+        cerr << "Private wallet tools and transaction submission were removed. Use your local wallet." << endl;
+        return EXIT_FAILURE;
+    }
+
     bool enable_mixin_details         {*enable_mixin_details_opt};
     bool enable_mixin_guess           {*enable_mixin_guess_opt};
     bool enable_json_api              {*enable_json_api_opt};
@@ -463,171 +469,8 @@ main(int ac, const char* av[])
         });
     }
 
-    CROW_ROUTE(app, "/myoutputs").methods("POST"_method)
-    ([&](const crow::request& req) -> myxmr::htmlresponse
-     {
-
-        map<std::string, std::string> post_body
-                = xmreg::parse_crow_post_data(req.body);
-
-        if (post_body.count("xmr_address") == 0
-            || post_body.count("viewkey") == 0
-            || post_body.count("tx_hash") == 0)
-        {
-            return string("xmr address, viewkey or tx hash not provided");
-        }
-
-        string tx_hash     = remove_bad_chars(post_body["tx_hash"]);
-        string xmr_address = remove_bad_chars(post_body["xmr_address"]);
-        string viewkey     = remove_bad_chars(post_body["viewkey"]);
-
-        // this will be only not empty when checking raw tx data
-        // using tx pusher
-        string raw_tx_data = remove_bad_chars(post_body["raw_tx_data"]);
-
-        string domain      =  get_domain(req);
-
-        string response = xmrblocks.show_my_outputs(
-                                         tx_hash, xmr_address,
-                                         viewkey, raw_tx_data,
-                                         domain);
-
-        return myxmr::htmlresponse(std::move(response));
-    });
-
-    CROW_ROUTE(app, "/prove").methods("POST"_method)
-        ([&](const crow::request& req) -> myxmr::htmlresponse 
-         {
-
-            map<std::string, std::string> post_body
-                    = xmreg::parse_crow_post_data(req.body);
-
-            if (post_body.count("xmraddress") == 0
-                || post_body.count("txprvkey") == 0
-                || post_body.count("txhash") == 0)
-            {
-                return string("xmr address, tx private key or "
-                                      "tx hash not provided");
-            }
-
-            string tx_hash     = remove_bad_chars(post_body["txhash"]);
-            string tx_prv_key  = remove_bad_chars(post_body["txprvkey"]);
-            string xmr_address = remove_bad_chars(post_body["xmraddress"]);
-
-            // this will be only not empty when checking raw tx data
-            // using tx pusher
-            string raw_tx_data = remove_bad_chars(post_body["raw_tx_data"]);
-
-            string domain      = get_domain(req);
-
-            return myxmr::htmlresponse(xmrblocks.show_prove(tx_hash,
-                                        xmr_address,
-                                        tx_prv_key,
-                                        raw_tx_data,
-                                        domain));
-    });
-
-
-    if (enable_pusher)
-    {
-        CROW_ROUTE(app, "/rawtx")
-        ([&]() {
-            return myxmr::htmlresponse(xmrblocks.show_rawtx());
-        });
-
-        CROW_ROUTE(app, "/checkandpush").methods("POST"_method)
-        ([&](const crow::request& req) -> myxmr::htmlresponse
-         {
-
-            map<std::string, std::string> post_body
-                    = xmreg::parse_crow_post_data(req.body);
-
-            if (post_body.count("rawtxdata") == 0 
-                    || post_body.count("action") == 0)
-            {
-                return string("Raw tx data or action not provided");
-            }
-
-            string raw_tx_data = remove_bad_chars(post_body["rawtxdata"]);
-            string action      = remove_bad_chars(post_body["action"]);
-
-            if (action == "check")
-                return myxmr::htmlresponse(
-                        xmrblocks.show_checkrawtx(raw_tx_data, action));
-            else if (action == "push")
-                return myxmr::htmlresponse(
-                        xmrblocks.show_pushrawtx(raw_tx_data, action));
-            return string("Provided action is neither check nor push");
-
-        });
-    }
-
-    if (enable_key_image_checker)
-    {
-        CROW_ROUTE(app, "/rawkeyimgs")
-        ([&]() {
-            return myxmr::htmlresponse(xmrblocks.show_rawkeyimgs());
-        });
-
-        CROW_ROUTE(app, "/checkrawkeyimgs").methods("POST"_method)
-        ([&](const crow::request& req) -> myxmr::htmlresponse
-         {
-
-            map<std::string, std::string> post_body
-                    = xmreg::parse_crow_post_data(req.body);
-
-            if (post_body.count("rawkeyimgsdata") == 0)
-            {
-                return string("Raw key images data not given");
-            }
-
-            if (post_body.count("viewkey") == 0)
-            {
-                return string("Viewkey not provided. Cant decrypt key image file without it");
-            }
-
-            string raw_data = remove_bad_chars(post_body["rawkeyimgsdata"]);
-            string viewkey  = remove_bad_chars(post_body["viewkey"]);
-
-            return myxmr::htmlresponse(
-                    xmrblocks.show_checkrawkeyimgs(raw_data, viewkey));
-        });
-    }
-
-    if (enable_output_key_checker)
-    {
-        CROW_ROUTE(app, "/rawoutputkeys")
-        ([&]() {
-            return myxmr::htmlresponse(xmrblocks.show_rawoutputkeys());
-        });
-
-        CROW_ROUTE(app, "/checkrawoutputkeys").methods("POST"_method)
-        ([&](const crow::request& req) -> myxmr::htmlresponse
-         {
-
-            map<std::string, std::string> post_body
-                    = xmreg::parse_crow_post_data(req.body);
-
-            if (post_body.count("rawoutputkeysdata") == 0)
-            {
-                return string("Raw output keys data not given");
-            }
-
-            if (post_body.count("viewkey") == 0)
-            {
-                return string("Viewkey not provided. Cant decrypt "
-                                      "key image file without it");
-            }
-
-            string raw_data = remove_bad_chars(post_body["rawoutputkeysdata"]);
-            string viewkey  = remove_bad_chars(post_body["viewkey"]);
-
-            return myxmr::htmlresponse(
-                    xmrblocks.show_checkcheckrawoutput(raw_data, viewkey));
-        });
-    }
-
-
+    // Wallet secrets and transaction submission do not belong in a public
+    // explorer. Retired paths (including old URL-key variants) have no handler.
     CROW_ROUTE(app, "/search").methods("GET"_method)
     ([&](const crow::request& req) {
         return myxmr::htmlresponse(
@@ -730,11 +573,9 @@ main(int ac, const char* av[])
 
             string page = myxmr::decimal_query_value_or(req, "page", "0");
 
-            // default value for limit is some large number, so that
-            // a call to api/mempool without any limit return all
-            // mempool txs
+            // A public query always has a bounded page.
             string limit = myxmr::decimal_query_value_or(
-                    req, "limit", "100000000");
+                    req, "limit", "25");
 
             myxmr::jsonresponse r{xmrblocks.json_mempool(
                     remove_bad_chars(page), remove_bad_chars(limit))};
@@ -773,71 +614,6 @@ main(int ac, const char* av[])
             
             myxmr::jsonresponse r{xmrblocks.json_supply(remove_bad_chars(mode))};
             
-            return r;
-        });
-
-        CROW_ROUTE(app, "/api/outputs").methods("POST"_method)
-        ([&](const crow::request &req) {
-
-            map<std::string, std::string> post_body
-                    = xmreg::parse_crow_post_data(req.body);
-
-            string tx_hash = post_body.count("txhash") ? post_body["txhash"] : "";
-            string address = post_body.count("address") ? post_body["address"] : "";
-            string viewkey = post_body.count("viewkey") ? post_body["viewkey"] : "";
-
-            bool tx_prove{false};
-
-            try
-            {
-                tx_prove = post_body.count("txprove")
-                           ? boost::lexical_cast<bool>(post_body["txprove"])
-                           : false;
-            }
-            catch (const boost::bad_lexical_cast &e)
-            {
-                cerr << "Cant parse tx_prove as bool. Using default value" << endl;
-            }
-
-            myxmr::privatejsonresponse r{xmrblocks.json_outputs(
-                    remove_bad_chars(tx_hash),
-                    remove_bad_chars(address),
-                    remove_bad_chars(viewkey),
-                    tx_prove)};
-
-            return r;
-        });
-
-        CROW_ROUTE(app, "/api/outputsblocks").methods("POST"_method)
-        ([&](const crow::request &req) {
-
-            map<std::string, std::string> post_body
-                    = xmreg::parse_crow_post_data(req.body);
-
-            string limit = post_body.count("limit") ? post_body["limit"] : "3";
-            string address = post_body.count("address") ? post_body["address"] : "";
-            string viewkey = post_body.count("viewkey") ? post_body["viewkey"] : "";
-
-            bool in_mempool_aswell {false};
-
-            try
-            {
-                in_mempool_aswell = post_body.count("mempool")
-                                    ? boost::lexical_cast<bool>(post_body["mempool"])
-                                    : false;
-            }
-            catch (const boost::bad_lexical_cast &e)
-            {
-                cerr << "Cant parse tx_prove as bool. Using default value" 
-                     << endl;
-            }
-
-            myxmr::privatejsonresponse r{xmrblocks.json_outputsblocks(
-                    remove_bad_chars(limit),
-                    remove_bad_chars(address),
-                    remove_bad_chars(viewkey),
-                    in_mempool_aswell)};
-
             return r;
         });
 

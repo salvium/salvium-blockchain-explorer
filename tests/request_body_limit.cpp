@@ -2,6 +2,8 @@
 
 #include "ext/crow_all.h"
 #include "src/http_query.h"
+#include "src/public_limits.h"
+#include <limits>
 
 #include <cassert>
 #include <string>
@@ -25,6 +27,14 @@ std::string request_header(std::size_t content_length)
 
 int main()
 {
+    const auto full = myxmr::bounded_mempool_page(1000,0,100000000);
+    assert(full.limit == 100 && full.start == 0 && full.end == 100);
+    const auto last = myxmr::bounded_mempool_page(125,1,100);
+    assert(last.start == 100 && last.end == 125);
+    const auto beyond = myxmr::bounded_mempool_page(125,std::numeric_limits<uint64_t>::max(),100);
+    assert(beyond.start == 125 && beyond.end == 125);
+    assert(myxmr::bounded_mempool_page(125,0,0).limit == 1);
+
     handler accepted_handler;
     crow::HTTPParser<handler> accepted(&accepted_handler);
     const std::string accepted_header = request_header(CROW_HTTP_MAX_BODY_SIZE);
