@@ -1,0 +1,16 @@
+# Rebuild application code with a previously reviewed matching builder/runtime.
+# Pass their exact local image IDs; no dependency or core upgrade is performed.
+ARG BUILDER_IMAGE
+ARG RUNTIME_IMAGE
+FROM ${BUILDER_IMAGE} AS builder
+USER root
+ARG EXPLORER_NPROC=2
+COPY . /root/salvium-blockchain-explorer/
+WORKDIR /root/salvium-blockchain-explorer/build
+RUN cmake .. -DBUILD_SECURITY_TESTS=ON \
+    && cmake --build . --parallel "${EXPLORER_NPROC}" \
+    && ctest --output-on-failure
+
+FROM ${RUNTIME_IMAGE}
+COPY --chown=salvium:salvium --from=builder /root/salvium-blockchain-explorer/build/xmrblocks /home/salvium/xmrblocks
+COPY --chown=salvium:salvium --from=builder /root/salvium-blockchain-explorer/build/templates /home/salvium/templates

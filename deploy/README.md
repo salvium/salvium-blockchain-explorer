@@ -43,7 +43,8 @@ unexpected exits. There is no application hot-reload protocol: use
 `reload-or-restart`, which performs a clean restart. An Nginx reload leaves the
 backend running.
 
-Do not add `ProtectKernel*`, `ProtectClock` or syscall restrictions to the outer
+Do not add filesystem namespaces (`PrivateTmp`/`ProtectSystem`), `ProtectKernel*`,
+`ProtectClock` or syscall restrictions to the outer
 Podman launcher. Masking host procfs before a rootless namespace is created makes
 the kernel reject the container's procfs mount. Implicit no-new-privileges settings
 can also prevent its UID/GID helpers from working. The application is confined
@@ -82,6 +83,12 @@ cache; clients still receive no-store, and Set-Cookie responses remain uncacheab
 Searches, unknown paths, queries and identity-bearing requests bypass storage and
 lookup. Access logging stays disabled. Cached errors or stale-success fallbacks
 do not hide an unavailable backend.
+
+For an application-only rebuild, `deploy/Dockerfile.incremental` accepts exact
+local `BUILDER_IMAGE` and `RUNTIME_IMAGE` IDs from the same previously reviewed
+core/dependency build. It rebuilds the application and runs its tests without
+recompiling the chain libraries or installing packages. Use the main Dockerfile
+for dependency or core updates.
 
 Verify public HTTP 200 responses, MISS/HIT behavior, query/cookie/auth bypass,
 security headers, and private-route HTTP 410 responses. For an uncached availability

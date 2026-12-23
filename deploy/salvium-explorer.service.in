@@ -33,8 +33,8 @@ MemorySwapMax=256M
 TasksMax=768
 Delegate=yes
 UMask=0077
-PrivateTmp=yes
-ProtectSystem=full
+# Podman's saved namespace must not inherit temporary filesystem mounts from
+# the launcher: they disappear at service exit and break later starts/builds.
 # Podman needs an unmasked host procfs and working UID/GID mapping helpers.
 # Do not apply ProtectKernel*, ProtectClock, syscall filters or NoNewPrivileges
 # to the outer runtime. Confinement belongs to the rootless container above:
