@@ -1,0 +1,44 @@
+[Unit]
+Description=Salvium Blockchain Explorer
+After=network-online.target salviumd.service user@@SALVIUM_UID@.service
+Wants=network-online.target
+Requires=salviumd.service user@@SALVIUM_UID@.service
+PartOf=salviumd.service
+# Keep retrying after a temporary boot/runtime failure instead of staying failed.
+StartLimitIntervalSec=0
+
+[Service]
+Type=exec
+User=salvium
+Group=salvium
+WorkingDirectory=/home/salvium
+Environment=HOME=/home/salvium
+Environment=XDG_RUNTIME_DIR=/run/user/@SALVIUM_UID@
+Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/@SALVIUM_UID@/bus
+ExecStartPre=/usr/bin/test -r /home/salvium/.salvium/lmdb/data.mdb
+ExecStartPre=/usr/bin/test -f /home/salvium/.salvium/lmdb/lock.mdb
+ExecStartPre=/usr/bin/test -w /home/salvium/.salvium/lmdb/lock.mdb
+ExecStart=/usr/bin/podman --cgroup-manager=cgroupfs run --rm --replace --pull=never --name salvium-explorer --network=host --userns=keep-id:uid=1001,gid=1001 --cap-drop=ALL --security-opt=no-new-privileges --read-only --image-volume=ignore --pids-limit=512 --env HOME=/tmp --tmpfs=/tmp:rw,nosuid,nodev,noexec,size=64m --volume=/home/salvium/.salvium/lmdb/data.mdb:/chain/data.mdb:ro --volume=/home/salvium/.salvium/lmdb/lock.mdb:/chain/lock.mdb:rw --workdir=/home/salvium --entrypoint=/home/salvium/xmrblocks @EXPLORER_IMAGE@ --bc-path=/chain --daemon-url=127.0.0.1:19089 --bindaddr=127.0.0.1 --port=8081 --concurrency=2 --enable-json-api --enable-autorefresh-option
+ExecStop=/usr/bin/podman --cgroup-manager=cgroupfs stop -t 30 salvium-explorer
+Restart=always
+RestartSec=10
+TimeoutStartSec=90
+TimeoutStopSec=60
+KillMode=control-group
+CPUWeight=50
+CPUQuota=150%
+MemoryHigh=1536M
+MemoryMax=2G
+MemorySwapMax=256M
+TasksMax=768
+Delegate=yes
+UMask=0077
+PrivateTmp=yes
+ProtectSystem=full
+# Podman needs an unmasked host procfs and working UID/GID mapping helpers.
+# Do not apply ProtectKernel*, ProtectClock, syscall filters or NoNewPrivileges
+# to the outer runtime. Confinement belongs to the rootless container above:
+# dropped capabilities, no-new-privileges, read-only rootfs and narrow mounts.
+
+[Install]
+WantedBy=multi-user.target

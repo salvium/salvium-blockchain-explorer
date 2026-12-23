@@ -73,7 +73,9 @@ RUN git clone https://github.com/salvium/salvium.git \
          && echo -n "/root/salvium/build/x86_64-unknown-linux-gnu/release" > /monero-build-dir; \
        fi
 
-# Copy and cmake/make xmrblocks with all available threads
+# Bound explorer compilation separately without invalidating the cached core build.
+ARG EXPLORER_NPROC=2
+# Copy and cmake/make xmrblocks.
 COPY . /root/salvium-blockchain-explorer/
 WORKDIR /root/salvium-blockchain-explorer/build
 RUN export MONERO_DIR=/root/salvium \
@@ -92,7 +94,7 @@ RUN export MONERO_DIR=/root/salvium \
        else \
          cmake .. -DBUILD_SECURITY_TESTS=ON; \
        fi \
-    && make -j"$(cat /nproc)" \
+    && make -j"${EXPLORER_NPROC}" \
     && ctest --output-on-failure
 
 # Use ldd and awk to bundle up dynamic libraries for the final image
