@@ -7,7 +7,9 @@ USER root
 ARG EXPLORER_NPROC=2
 COPY . /root/salvium-blockchain-explorer/
 WORKDIR /root/salvium-blockchain-explorer/build
-RUN cmake .. -DBUILD_SECURITY_TESTS=ON \
+RUN export MONERO_DIR=/root/salvium \
+    && export MONERO_BUILD_DIR="$(cat /monero-build-dir)" \
+    && cmake .. -DBUILD_SECURITY_TESTS=ON \
     && cmake --build . --parallel "${EXPLORER_NPROC}" \
     && ctest --output-on-failure
 
