@@ -3,6 +3,7 @@
 //
 
 #include "MempoolStatus.h"
+#include "public_limits.h"
 
 
 namespace xmreg
@@ -28,6 +29,7 @@ MempoolStatus::start_mempool_status_thread()
 
     if (!is_running)
     {
+        network_rpc = std::make_unique<rpccalls>(daemon_url,login);
         m_thread = boost::thread{[]()
         {
          try
@@ -63,10 +65,8 @@ MempoolStatus::start_mempool_status_thread()
 
              if (MempoolStatus::read_mempool())
              {
-                 vector<mempool_tx> current_mempool_txs = get_mempool_txs();
-
                  cout << "mempool status txs: "
-                      << current_mempool_txs.size()
+                      << mempool_no.load()
                       << endl;
              }
 
@@ -96,9 +96,8 @@ MempoolStatus::start_mempool_status_thread()
 bool
 MempoolStatus::read_mempool()
 {
-    rpccalls rpc {daemon_url, login};
+    // The pool is read directly from LMDB; no HTTP client is needed.
 
-    string error_msg;
 
     // we populate this variable instead of global mempool_txs
     // mempool_txs will be changed only when this function completes.
@@ -222,13 +221,13 @@ MempoolStatus::read_mempool()
 bool
 MempoolStatus::read_network_info()
 {
-    rpccalls rpc {daemon_url, login};
+    if (!network_rpc) return false;
 
     COMMAND_RPC_GET_INFO::response rpc_network_info;
 
-    if (!rpc.get_network_info(rpc_network_info))
+    if (!network_rpc->get_network_info(rpc_network_info))
     {
-        cerr << "rpc.get_network_info(rpc_network_info) failed";
+        cerr << "network_rpc->get_network_info(rpc_network_info) failed";
         return false;
      }
 
@@ -236,11 +235,11 @@ MempoolStatus::read_network_info()
 
     string error_msg;
 
-    if (!rpc.get_dynamic_per_kb_fee_estimate(
+    if (!network_rpc->get_dynamic_per_kb_fee_estimate(
             FEE_ESTIMATE_GRACE_BLOCKS,
             fee_estimated, error_msg))
     {
-        cerr << "rpc.get_dynamic_per_kb_fee_estimate failed" << endl;
+        cerr << "network_rpc->get_dynamic_per_kb_fee_estimate failed" << endl;
         return false;
     }
 
@@ -248,7 +247,7 @@ MempoolStatus::read_network_info()
 
     COMMAND_RPC_HARD_FORK_INFO::response rpc_hardfork_info;
 
-    if (!rpc.get_hardfork_info(rpc_hardfork_info))
+    if (!network_rpc->get_hardfork_info(rpc_hardfork_info))
         return false;
 
 
@@ -322,6 +321,15 @@ MempoolStatus::get_mempool_txs(uint64_t no_of_tx)
     return vector<mempool_tx>(mempool_txs.begin(), mempool_txs.begin() + no_of_tx);
 }
 
+vector<MempoolStatus::mempool_tx>
+MempoolStatus::get_mempool_page(uint64_t page,uint64_t limit,uint64_t& total)
+{
+    Guard lock(mempool_mutx);
+    total=mempool_txs.size();
+    const auto window=myxmr::bounded_mempool_page(total,page,limit);
+    return {mempool_txs.begin()+window.start,mempool_txs.begin()+window.end};
+}
+
 bool
 MempoolStatus::is_thread_running()
 {
@@ -336,6 +344,7 @@ boost::thread      MempoolStatus::m_thread;
 Blockchain*        MempoolStatus::core_storage {nullptr};
 xmreg::MicroCore*  MempoolStatus::mcore {nullptr};
 rpccalls::login_opt MempoolStatus::login {};
+std::unique_ptr<rpccalls> MempoolStatus::network_rpc;
 vector<MempoolStatus::mempool_tx> MempoolStatus::mempool_txs;
 atomic<MempoolStatus::network_info> MempoolStatus::current_network_info;
 atomic<uint64_t> MempoolStatus::mempool_no {0};   // no of txs

@@ -5228,16 +5228,12 @@ json_mempool(string _page, string _limit)
 
     uint64_t height = core_storage->get_current_blockchain_height();
 
-    // get mempool tx from mempoolstatus thread
-    vector<MempoolStatus::mempool_tx> mempool_data
-            = MempoolStatus::get_mempool_txs();
-
-    uint64_t no_mempool_txs = mempool_data.size();
-
-    const auto window = myxmr::bounded_mempool_page(no_mempool_txs,page,limit);
-    limit = window.limit;
-    const uint64_t end_height = window.end;
-    uint64_t i = window.start;
+    // Copy only the bounded requested page, never the entire transaction pool.
+    limit = myxmr::bounded_mempool_page(0,0,limit).limit;
+    uint64_t no_mempool_txs=0;
+    const auto mempool_data=MempoolStatus::get_mempool_page(page,limit,no_mempool_txs);
+    const uint64_t end_height=mempool_data.size();
+    uint64_t i=0;
     size_t response_bytes = 0;
 
     json j_txs = json::array();

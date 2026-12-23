@@ -85,13 +85,15 @@ RUN export MONERO_DIR=/root/salvium \
            -DBoost_INCLUDE_DIR="${DEPENDS_PREFIX}/include" \
            -DBoost_NO_SYSTEM_PATHS=ON \
            -DBoost_USE_STATIC_LIBS=ON \
+           -DBUILD_SECURITY_TESTS=ON \
          && grep -Fq \
            "=${DEPENDS_PREFIX}/lib/cmake/Boost-1.92.0" \
            CMakeCache.txt; \
        else \
-         cmake ..; \
+         cmake .. -DBUILD_SECURITY_TESTS=ON; \
        fi \
-    && make -j"$(cat /nproc)"
+    && make -j"$(cat /nproc)" \
+    && ctest --output-on-failure
 
 # Use ldd and awk to bundle up dynamic libraries for the final image
 RUN zip /lib.zip $(ldd xmrblocks | grep -E '/[^\ ]*' -o)

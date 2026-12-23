@@ -6,6 +6,7 @@
 #define XMRBLOCKS_MEMPOOLSTATUS_H
 
 
+#include <memory>
 #include "MicroCore.h"
 #include "rpccalls.h"
 
@@ -129,6 +130,7 @@ struct MempoolStatus
     static cryptonote::network_type nettype;
 
     static rpccalls::login_opt login;
+    static std::unique_ptr<rpccalls> network_rpc;
 
     // make object for accessing the blockchain here
     static MicroCore* mcore;
@@ -156,6 +158,9 @@ struct MempoolStatus
 
     static vector<mempool_tx>
     get_mempool_txs();
+
+    static vector<mempool_tx>
+    get_mempool_page(uint64_t page,uint64_t limit,uint64_t& total);
 
     // get first no_of_tx from the vector
     static vector<mempool_tx>

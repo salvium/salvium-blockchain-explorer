@@ -303,18 +303,9 @@ MicroCore::get_blk_timestamp(uint64_t blk_height)
 }
 
 
-/**
- * De-initialized Blockchain.
- *
- * since blockchain is opened as MDB_RDONLY
- * need to manually free memory taken on heap
- * by BlockchainLMDB
- */
-MicroCore::~MicroCore()
-{
-    //m_blockchain_storage.get_db().close();
-    delete &core_storage->blockchain.get_db();
-}
+// Blockchain's own destructor closes and deletes its DB. Deleting it here
+// first leaves that owner with a dangling pointer during normal shutdown.
+MicroCore::~MicroCore() = default;
 
 
 bool

@@ -10,3 +10,7 @@
   default to 25 transactions and prevent page-offset overflow.
 - Run request-parser and pagination assertions in release builds. Add deployment
   guards for both HTTP redirects and HTTPS, and separate explorer resource limits.
+- Reuse the monitor's network RPC client, remove unused recurring clients,
+  copy only bounded mempool pages and leave DB destruction to its owning
+  Blockchain object. Review applicable upstream lifetime fixes without
+  replacing Salvium's core or database format with Monero's newer branches.
