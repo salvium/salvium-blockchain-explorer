@@ -26,6 +26,7 @@
 
 #include "CurrentBlockchainStatus.h"
 #include "MempoolStatus.h"
+#include "public_render_policy.h"
 #include "public_limits.h"
 
 #include "../ext/crow_all.h"
@@ -79,7 +80,7 @@ extern  __thread randomx_vm *main_vm_full;
 
 #define ONIONEXPLORER_RPC_VERSION_MAJOR 1
 #define ONIONEXPLORER_RPC_VERSION_MINOR 2
-#define ONIONEXPLORER_VERSION "1.2.0"
+#define ONIONEXPLORER_VERSION "1.2.1"
 #define MAKE_ONIONEXPLORER_RPC_VERSION(major,minor) (((major)<<16)|(minor))
 #define ONIONEXPLORER_RPC_VERSION \
     MAKE_ONIONEXPLORER_RPC_VERSION(ONIONEXPLORER_RPC_VERSION_MAJOR, ONIONEXPLORER_RPC_VERSION_MINOR)
@@ -1159,7 +1160,9 @@ show_block(uint64_t _blk_height)
 
     // initalise page tempate map with basic info about blockchain
 
-    string blk_pow_hash_str = pod_to_hex(get_block_longhash(core_storage, blk, _blk_height, 0));
+    string blk_pow_hash_str = myxmr::display_pow_hash(enable_randomx, [&]() {
+        return pod_to_hex(get_block_longhash(core_storage, blk, _blk_height, 0));
+    });
     cryptonote::difficulty_type blk_difficulty = core_storage->get_db().get_block_difficulty(_blk_height);
 
     mstch::map context {

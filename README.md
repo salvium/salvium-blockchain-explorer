@@ -51,8 +51,8 @@ See [SECURITY.md](SECURITY.md) for reporting security defects.
 
 ## Development
 
-Enable `BUILD_SECURITY_TESTS` in CMake to run the request-parser and pagination
-regressions. Container builds run these checks as part of the
+Enable `BUILD_SECURITY_TESTS` in CMake to run the request-parser, pagination and
+public-rendering regressions. Container builds run these checks as part of the
 build. Keep dependency and core pins under review when updating the project.
 
 The source retains the applicable upstream copyright and license notices.

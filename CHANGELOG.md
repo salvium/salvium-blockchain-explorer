@@ -2,6 +2,9 @@
 
 ## 2026-12-24
 
+- Calculate proof-of-work hashes only when RandomX diagnostics are explicitly
+  enabled. Normal block pages keep the canonical block hash and difficulty
+  without repeatedly initializing a mining cache. Add a rendering regression.
 - Remove environment-specific operations files and infrastructure references
   from the public source tree. Keep generic container build instructions.
 
