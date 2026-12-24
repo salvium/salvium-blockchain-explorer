@@ -1,5 +1,10 @@
 # Security changes
 
+## 2026-12-24
+
+- Remove environment-specific operations files and infrastructure references
+  from the public source tree. Keep generic container build instructions.
+
 ## 2026-12-22
 
 - Remove all HTTP routes for private wallet keys, wallet-file checks and signed
@@ -8,8 +13,7 @@
   query strings. Redact remaining private display fields.
 - Bound mempool API pages to 100 transactions and 1 MiB of transaction JSON,
   default to 25 transactions and prevent page-offset overflow.
-- Run request-parser and pagination assertions in release builds. Add deployment
-  guards for both HTTP redirects and HTTPS, and separate explorer resource limits.
+- Run request-parser and pagination assertions in release builds.
 - Reuse the monitor's network RPC client, remove unused recurring clients,
   copy only bounded mempool pages and leave DB destruction to its owning
   Blockchain object. Review applicable upstream lifetime fixes without
